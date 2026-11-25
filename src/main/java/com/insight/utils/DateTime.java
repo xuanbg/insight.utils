@@ -34,7 +34,7 @@ public final class DateTime {
     /**
      * 默认日期格式
      */
-    public static final String DATET_PATTERN = "uuuu-MM-dd";
+    public static final String DATE_PATTERN = "uuuu-MM-dd";
 
     /**
      * 默认时间格式
@@ -49,7 +49,7 @@ public final class DateTime {
     /**
      * 默认日期格式化器
      */
-    public static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern(DATET_PATTERN);
+    public static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern(DATE_PATTERN);
 
     /**
      * 默认时间格式化器
@@ -173,7 +173,7 @@ public final class DateTime {
      * @return LocalDate
      */
     public static LocalDate parseDate(String date) {
-        return parseDate(date, DATET_PATTERN);
+        return parseDate(date, DATE_PATTERN);
     }
 
     /**
