@@ -151,7 +151,7 @@ public class PlanModel extends BaseXo {
             case 6 -> "1";
             case 7 -> "6";
             case 8 -> {
-                var content = Json.toBean(data.getContent(), AttachFile.class);
+                var content = Json.toBean(data == null ? null : data.getContent(), AttachFile.class);
                 if (content == null || content.getResourceType() == null) {
                     throw new BusinessException("不支持的资源类型");
                 }
