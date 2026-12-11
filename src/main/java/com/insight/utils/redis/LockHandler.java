@@ -2,7 +2,13 @@ package com.insight.utils.redis;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
+
+import java.util.Collections;
+import java.util.concurrent.TimeUnit;
+
+import static com.insight.utils.redis.KeyOps.REDIS;
 
 /**
  * @author duxl
@@ -16,7 +22,7 @@ public class LockHandler {
     /**
      * 单个业务持有锁的时间30s,防止死锁
      */
-    private final static long LOCK_EXPIRE = 30 * 1000L;
+    private final static int LOCK_EXPIRE = 30 * 1000;
     /**
      * 默认100ms尝试一次
      */
@@ -35,7 +41,7 @@ public class LockHandler {
      * @param paramExpireTime 过期时间(秒)
      * @return true 获取成功，false获取失败
      */
-    public boolean getLock(LockParam param, long timeout, long tryInterval, long paramExpireTime) {
+    public boolean getLock(LockParam param, long timeout, long tryInterval, int paramExpireTime) {
         String key = "Lock:" + param.getKey();
         String value = param.getValue();
         try {
@@ -45,8 +51,7 @@ public class LockHandler {
 
             long startTime = System.currentTimeMillis();
             while (true) {
-                if (StringOps.setIfAbsent(key, param.getValue())) {
-                    StringOps.set(key, param.getValue(), paramExpireTime);
+                if (StringOps.setIfAbsent(key, param.getValue(), paramExpireTime, TimeUnit.MILLISECONDS)) {
                     return true;
                 }
 
@@ -104,7 +109,7 @@ public class LockHandler {
      * @param paramExpireTime 锁的过期
      * @return true 获取成功，false获取失败
      */
-    public boolean tryLock(LockParam param, long timeout, long tryInterval, long paramExpireTime) {
+    public boolean tryLock(LockParam param, long timeout, long tryInterval, int paramExpireTime) {
         return getLock(param, timeout, tryInterval, paramExpireTime);
     }
 
@@ -113,9 +118,13 @@ public class LockHandler {
      */
     public void releaseLock(LockParam param) {
         String key = "Lock:" + param.getKey();
-        String val = StringOps.get(key);
-        if (val.equals(param.getValue())) {
-            KeyOps.delete(key);
-        }
+        REDIS.execute(UNLOCK, Collections.singletonList(key), param.getValue());
     }
+
+    /**
+     * 释放锁
+     */
+    private static final DefaultRedisScript<Long> UNLOCK = new DefaultRedisScript<>(
+            "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+            Long.class);
 }

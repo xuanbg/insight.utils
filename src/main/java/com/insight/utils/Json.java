@@ -57,10 +57,6 @@ public final class Json {
             return null;
         }
 
-        if (obj instanceof String) {
-            return (String) obj;
-        }
-
         try {
             return MAPPER.writeValueAsString(obj);
         } catch (JacksonException e) {
@@ -103,7 +99,11 @@ public final class Json {
      * @return bean
      */
     public static <T> T toBean(String json, Class<T> type) {
-        if (json == null || !json.trim().matches("^\\s*\\{.*}\\s*$")) {
+        if (json == null || json.isEmpty()) {
+            return null;
+        }
+
+        if (!json.stripLeading().startsWith("{")) {
             return null;
         }
 
@@ -137,8 +137,12 @@ public final class Json {
      * @return List
      */
     public static <T> List<T> toList(String json, Class<T> type) {
-        if (json == null || !json.trim().matches("^\\s*\\[.*]\\s*$")) {
-            return new ArrayList<>();
+        if (json == null || json.isEmpty()) {
+            return null;
+        }
+
+        if (!json.stripLeading().startsWith("[")) {
+            return null;
         }
 
         try {
@@ -168,7 +172,11 @@ public final class Json {
      * @return hashmap
      */
     public static Map<String, Object> toMap(String json) {
-        if (json == null || !json.trim().matches("^\\s*\\{.*}\\s*$")) {
+        if (json == null || json.isEmpty()) {
+            return null;
+        }
+
+        if (!json.stripLeading().startsWith("{")) {
             return null;
         }
 
@@ -187,7 +195,7 @@ public final class Json {
      * @param obj 对象
      * @return TreeMap
      */
-    public static TreeMap toTreeMap(Object obj) {
+    public static TreeMap<String, Object> toTreeMap(Object obj) {
         var json = toJson(obj);
         return toTreeMap(json);
     }
@@ -198,14 +206,18 @@ public final class Json {
      * @param json json
      * @return TreeMap
      */
-    public static TreeMap toTreeMap(String json) {
-        if (json == null || !json.trim().matches("^\\s*\\{.*}\\s*$")) {
+    public static TreeMap<String, Object> toTreeMap(String json) {
+        if (json == null || json.isEmpty()) {
+            return null;
+        }
+
+        if (!json.stripLeading().startsWith("{")) {
             return null;
         }
 
         try {
             LOGGER.debug("JSON字符串是：{}", json);
-            return MAPPER.readValue(json, new TypeReference<TreeMap<String, Object>>() {
+            return MAPPER.readValue(json, new TypeReference<>() {
             });
         } catch (JacksonException e) {
             throw new BusinessException("对象序列化失败！失败原因是：" + e.getMessage() + "  JSON字符串是：" + json);
@@ -230,7 +242,11 @@ public final class Json {
      * @return hashmap
      */
     public static Map<String, String> toStringValueMap(String json) {
-        if (json == null || !json.trim().matches("^\\s*\\{.*}\\s*$")) {
+        if (json == null || json.isEmpty()) {
+            return null;
+        }
+
+        if (!json.stripLeading().startsWith("{")) {
             return null;
         }
 
@@ -292,7 +308,7 @@ public final class Json {
      */
     public static <T> T getValue(String json, String name, Class<T> type) {
         var value = getValue(json, name);
-        return value == null ? null : toBean(value, type);
+        return value == null ? null : MAPPER.convertValue(value, type);
     }
 
     /**

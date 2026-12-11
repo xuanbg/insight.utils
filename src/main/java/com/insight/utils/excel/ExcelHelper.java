@@ -112,10 +112,11 @@ public class ExcelHelper {
      * @param stream 文件流
      */
     public ExcelHelper(InputStream stream) throws IOException {
+        var bytes = stream.readAllBytes();
         try {
-            workbook = new XSSFWorkbook(stream);
+            workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes));
         } catch (Exception ex) {
-            workbook = new HSSFWorkbook(stream);
+            workbook = new HSSFWorkbook(new ByteArrayInputStream(bytes));
         }
     }
 
@@ -126,6 +127,10 @@ public class ExcelHelper {
      * @return Sheet是否存在
      */
     public Boolean sheetIsExist(int sheetIndex) {
+        if (sheetIndex < 0 || sheetIndex >= workbook.getNumberOfSheets()) {
+            return false;
+        }
+
         return workbook.getSheetAt(sheetIndex) != null;
     }
 
@@ -230,7 +235,7 @@ public class ExcelHelper {
     /**
      * 导出工作簿到Excel文件
      *
-     * @param dir     文件路径
+     * @param dir      文件路径
      * @param fileName 输出Excel文件(.xls|.xlsx)的文件名
      * @return 文件名
      */
@@ -249,8 +254,10 @@ public class ExcelHelper {
         }
 
         var path = dir + "/" + fileName + suffix;
-        OutputStream stream = Files.newOutputStream(Paths.get(path));
-        workbook.write(stream);
+        try (var stream = Files.newOutputStream(Paths.get(path))) {
+            workbook.write(stream);
+        }
+
         return path;
     }
 
@@ -287,10 +294,11 @@ public class ExcelHelper {
      *
      * @return 文件路径
      */
-    public OutputStream exportStream() throws IOException {
-        OutputStream stream = System.out;
+    public ByteArrayOutputStream exportStream() throws IOException {
+        ByteArrayOutputStream stream = new ByteArrayOutputStream();
         if (workbook != null) {
             workbook.write(stream);
+            stream.close();
         }
 
         return stream;
@@ -476,6 +484,7 @@ public class ExcelHelper {
                         case "Date":
                             SimpleDateFormat format = new SimpleDateFormat(info.getDateFormat());
                             cell.setCellValue(format.format(value));
+                            break;
                         case "LocalDate":
                             DateTimeFormatter f1 = DateTimeFormatter.ofPattern(info.getDateFormat());
                             LocalDate date = (LocalDate) value;
@@ -503,7 +512,8 @@ public class ExcelHelper {
      */
     private CellType getCellType(String type) {
         return switch (type) {
-            case "int", "Integer", "long", "Long", "short", "Short", "byte", "Byte", "double", "Double", "float", "Float", "BigDecimal" -> CellType.NUMERIC;
+            case "int", "Integer", "long", "Long", "short", "Short", "byte", "Byte", "double", "Double", "float",
+                 "Float", "BigDecimal" -> CellType.NUMERIC;
             case "boolean", "Boolean" -> CellType.BOOLEAN;
             default -> CellType.STRING;
         };
@@ -536,7 +546,9 @@ public class ExcelHelper {
         for (int i = 1; i <= sheet.getLastRowNum(); i++) {
             Row row = sheet.getRow(i);
             T item = readRow(row, type);
-            table.add(item);
+            if (item != null) {
+                table.add(item);
+            }
         }
 
         return table;
@@ -629,7 +641,7 @@ public class ExcelHelper {
                     }
 
                     if ("Date".equals(type)) {
-                        return formatter.format(date.toInstant());
+                        return date;
                     }
 
                     ZonedDateTime zone = date.toInstant().atZone(ZoneId.systemDefault());
@@ -709,7 +721,8 @@ public class ExcelHelper {
 
         NumberFormat numberFormat = NumberFormat.getInstance();
         switch (type) {
-            case "int", "Integer", "long", "Long", "short", "Short", "byte", "Byte", "boolean", "Boolean" -> numberFormat.setMaximumFractionDigits(0);
+            case "int", "Integer", "long", "Long", "short", "Short", "byte", "Byte", "boolean", "Boolean" ->
+                    numberFormat.setMaximumFractionDigits(0);
             case "double", "Double", "float", "Float", "BigDecimal", "String" -> {
             }
             default -> {

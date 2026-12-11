@@ -170,14 +170,22 @@ public class PlanModel extends BaseXo {
      */
     @JsonIgnore
     public Integer getModelType(Integer type) {
+        if (type == null) {
+            throw new BusinessException("类型不能为空");
+        }
+
         return switch (this.type) {
             case 1, 6 -> type == 1 ? resource == null ? this.type : 0 : 0;
-            case 2 -> type == 2 ? resource == null ? this.type : 20 - this.type : (List.of(3, 4, 9).contains(type) ? (resource == null ? 0 : 20 - this.type) : 0);
+            case 2 ->
+                    type == 2 ? resource == null ? this.type : 20 - this.type : (List.of(3, 4, 9).contains(type) ? (resource == null ? 0 : 20 - this.type) : 0);
             case 3 -> type == 5 || type == 7 ? resource == null ? this.type : 0 : 0;
-            case 4 -> type == 3 ? resource == null ? this.type : 20 - this.type : (List.of(2, 4, 9).contains(type) ? (resource == null ? 0 : 20 - this.type) : 0);
-            case 5 -> type == 4 ? resource == null ? this.type : 20 - this.type : (List.of(2, 3, 9).contains(type) ? (resource == null ? 0 : 20 - this.type) : 0);
+            case 4 ->
+                    type == 3 ? resource == null ? this.type : 20 - this.type : (List.of(2, 4, 9).contains(type) ? (resource == null ? 0 : 20 - this.type) : 0);
+            case 5 ->
+                    type == 4 ? resource == null ? this.type : 20 - this.type : (List.of(2, 3, 9).contains(type) ? (resource == null ? 0 : 20 - this.type) : 0);
             case 7 -> type == 6 ? resource == null ? this.type : 0 : 0;
-            case 8 -> type == 2 || type == 3 ? (resource == null ? this.type : 20 - this.type) : List.of(4, 9).contains(type) ? (resource == null ? 0 : 20 - this.type) : 0;
+            case 8 ->
+                    type == 2 || type == 3 ? (resource == null ? this.type : 20 - this.type) : List.of(4, 9).contains(type) ? (resource == null ? 0 : 20 - this.type) : 0;
             default -> throw new BusinessException("为定义的模块类型");
         };
     }

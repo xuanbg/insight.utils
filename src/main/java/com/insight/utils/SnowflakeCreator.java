@@ -42,6 +42,10 @@ public class SnowflakeCreator {
      * @param machineId 设备ID
      */
     public SnowflakeCreator(long machineId) {
+        if (machineId < 0 || machineId > 63) {
+            throw new IllegalArgumentException("machineId 必须在 0-63");
+        }
+
         this.machineId = machineId;
     }
 
@@ -52,6 +56,10 @@ public class SnowflakeCreator {
      * @return ID
      */
     public synchronized Long nextId(long subId) {
+        if (subId < 0 || subId > 15) {
+            throw new IllegalArgumentException("subId 必须在 0-15");
+        }
+
         long currStmp = System.currentTimeMillis();
         if (currStmp > lastStmp) {
             // 时间更新,序列归零

@@ -32,7 +32,7 @@ public class BaseXo implements Serializable {
      *
      * @return Map
      */
-    public Map toMap() {
+    public Map<String, Object> toMap() {
         return Json.toMap(this);
     }
 
@@ -41,7 +41,7 @@ public class BaseXo implements Serializable {
      *
      * @return TreeMap
      */
-    public TreeMap toTreeMap() {
+    public TreeMap<String, Object> toTreeMap() {
         return Json.toTreeMap(this);
     }
 

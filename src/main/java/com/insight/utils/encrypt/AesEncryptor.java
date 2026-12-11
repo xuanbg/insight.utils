@@ -5,13 +5,13 @@ import com.insight.utils.common.Base64Encryptor;
 import com.insight.utils.pojo.base.BusinessException;
 
 import javax.crypto.Cipher;
-import javax.crypto.KeyGenerator;
-import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.Charset;
-import java.security.NoSuchAlgorithmException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Arrays;
+import java.util.Base64;
 
 /**
  * @author duxl
@@ -19,6 +19,7 @@ import java.util.Arrays;
  * @remark AES加解密类
  */
 public final class AesEncryptor {
+
     /**
      * 指定AES算法
      */
@@ -26,7 +27,7 @@ public final class AesEncryptor {
     /**
      * 默认密码算法
      */
-    private static final String DEFAULT_CIPHER_ALGORITHM = "AES/ECB/PKCS5Padding";
+    private static final String DEFAULT_CIPHER_ALGORITHM = "AES/GCM/NoPadding";
 
     /**
      * 密钥key
@@ -50,7 +51,7 @@ public final class AesEncryptor {
      * @param key 密钥键
      */
     public AesEncryptor(String key) {
-        secretKeySpec = this.getSecretKey(key);
+        secretKeySpec = getSecretKey(key);
     }
 
     /**
@@ -61,12 +62,14 @@ public final class AesEncryptor {
      */
     public String encrypt(String content) {
         try {
-            Cipher cipher = Cipher.getInstance(DEFAULT_CIPHER_ALGORITHM);
-            cipher.init(Cipher.ENCRYPT_MODE, secretKeySpec);
+            var iv = new byte[12];
+            SecureRandom.getInstanceStrong().nextBytes(iv);
 
-            byte[] byteContent = content.getBytes(Charset.defaultCharset());
-            byte[] result = cipher.doFinal(byteContent);
+            var cipher = Cipher.getInstance(DEFAULT_CIPHER_ALGORITHM);
+            cipher.init(Cipher.ENCRYPT_MODE, secretKeySpec, new GCMParameterSpec(128, iv));
 
+            var bytes = cipher.doFinal(Base64Encryptor.decode(content));
+            var result = ByteBuffer.allocate(12 + bytes.length).put(iv).put(bytes).array();
             return Base64Encryptor.encode(result);
         } catch (Exception e) {
             throw new BusinessException(e.getMessage());
@@ -81,12 +84,14 @@ public final class AesEncryptor {
      */
     public String decrypt(String content) {
         try {
-            Cipher cipher = Cipher.getInstance(DEFAULT_CIPHER_ALGORITHM);
-            cipher.init(Cipher.DECRYPT_MODE, secretKeySpec);
+            var bytes = Base64Encryptor.decode(content);
+            var iv = Arrays.copyOfRange(bytes, 0, 12);
+            var result = Arrays.copyOfRange(bytes, 12, bytes.length);
 
-            byte[] result = cipher.doFinal(Base64Encryptor.decode(content));
+            var cipher = Cipher.getInstance(DEFAULT_CIPHER_ALGORITHM);
+            cipher.init(Cipher.DECRYPT_MODE, secretKeySpec, new GCMParameterSpec(128, iv));
 
-            return Arrays.toString(result);
+            return new String(cipher.doFinal(result), StandardCharsets.UTF_8);
         } catch (Exception e) {
             throw new BusinessException(e.getMessage());
         }
@@ -98,15 +103,12 @@ public final class AesEncryptor {
      * @return SecretKeySpec
      */
     private SecretKeySpec getSecretKey(final String key) {
-        try {
-            KeyGenerator kg = KeyGenerator.getInstance(KEY_ALGORITHM);
-            kg.init(128, new SecureRandom(key.getBytes()));
-
-            SecretKey secretKey = kg.generateKey();
-
-            return new SecretKeySpec(secretKey.getEncoded(), KEY_ALGORITHM);
-        } catch (NoSuchAlgorithmException e) {
-            throw new BusinessException(e.getMessage());
+        // key 必须是 Base64/Hex 编码的 16/24/32 字节密钥，或由配置中心下发
+        byte[] keyBytes = Base64.getDecoder().decode(key);
+        if (keyBytes.length != 16 && keyBytes.length != 24 && keyBytes.length != 32) {
+            throw new BusinessException("AES 密钥长度必须为 128/192/256 位");
         }
+
+        return new SecretKeySpec(keyBytes, "AES");
     }
 }

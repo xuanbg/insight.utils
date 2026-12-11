@@ -1,5 +1,7 @@
 package com.insight.utils.redis;
 
+import java.util.UUID;
+
 /**
  * @author 宣炳刚
  * @date 2020/4/5
@@ -43,6 +45,6 @@ public class LockParam {
      */
     public LockParam(String key) {
         this.key = key;
-        this.value = key;
+        this.value = UUID.randomUUID().toString();
     }
 }

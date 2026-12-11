@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -115,11 +116,11 @@ public final class Util {
 
         int length;
         var buffer = new byte[8192];
-        var fs = new FileInputStream(path);
-        while ((length = fs.read(buffer)) != -1) {
-            md.update(buffer, 0, length);
+        try (var fs = new FileInputStream(path)) {
+            while ((length = fs.read(buffer)) != -1) {
+                md.update(buffer, 0, length);
+            }
         }
-        fs.close();
 
         var digest = md.digest();
         var builder = new StringBuilder();
@@ -242,14 +243,12 @@ public final class Util {
      * @return 随机字符串
      */
     public static String randomString(Integer length) {
-        var base = "00000000";
+        if (length < 1 || length > 8) {
+            throw new IllegalArgumentException("length 必须在 1-8 之间");
+        }
 
-        var max = (int) Math.pow(Double.parseDouble("10"), length.doubleValue());
-        var random = getRandom(max);
-        var r = String.valueOf(random);
-
-        var len = r.length();
-        return length.equals(len) ? r : base.substring(0, length - len) + r;
+        int bound = (int) Math.pow(10, length);
+        return String.format("%0" + length + "d", ThreadLocalRandom.current().nextInt(bound));
     }
 
     /**
@@ -527,17 +526,13 @@ public final class Util {
             return null;
         }
 
-        List<List<T>> result = new ArrayList<>();
-        var remaider = source.size() % n;
-        var number = source.size() / n;
-        var offset = 0;
-        for (var i = 0; i < n; i++) {
-            if (remaider > 0) {
-                remaider--;
-                offset++;
-            }
+        if (n <= 0) {
+            throw new IllegalArgumentException("n 必须大于 0");
+        }
 
-            result.add(source.subList(i * number + offset, (i + 1) * number + offset));
+        List<List<T>> result = new ArrayList<>();
+        for (int i = 0; i < source.size(); i += n) {
+            result.add(new ArrayList<>(source.subList(i, Math.min(i + n, source.size()))));
         }
 
         return result;
@@ -575,15 +570,11 @@ public final class Util {
      * @return 集合是否不同
      */
     public static <T> boolean equalIgnoreOrder(List<T> list1, List<T> list2) {
-        if (list1 == list2) {
-            return true;
-        }
+        Map<T, Long> counts = new HashMap<>();
+        list1.forEach(e -> counts.merge(e, 1L, Long::sum));
+        list2.forEach(e -> counts.merge(e, -1L, Long::sum));
 
-        if (list1 == null || list2 == null || list1.size() != list2.size()) {
-            return false;
-        }
-
-        return new HashSet<>(list1).equals(new HashSet<>(list2));
+        return counts.values().stream().allMatch(v -> v == 0);
     }
 
     /**

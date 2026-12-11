@@ -1,19 +1,13 @@
 package com.insight.utils.common;
 
 import com.insight.utils.DateTime;
-import org.springframework.context.annotation.Configuration;
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.ValueDeserializer;
 
 import java.time.LocalDateTime;
 
-/**
- * @author 宣炳刚
- * @date 2025/9/5
- * @remark
- */
-@Configuration
+
 public class MultiDateDeserializer extends ValueDeserializer<LocalDateTime> {
 
     /**

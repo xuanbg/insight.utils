@@ -232,6 +232,8 @@ public final class DateTime {
             if (Pattern.compile(entry.getKey()).matcher(value).matches()) {
                 String format = entry.getValue();
                 SimpleDateFormat formatter = new SimpleDateFormat(format);
+                formatter.setLenient(false);
+
                 try {
                     Date date = formatter.parse(value);
                     return LocalDateTime.ofInstant(date.toInstant(), ZoneId.systemDefault());
