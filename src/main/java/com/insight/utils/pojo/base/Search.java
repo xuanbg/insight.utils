@@ -325,7 +325,7 @@ public class Search extends BaseXo {
     }
 
     public Integer getPageNum() {
-        return pageNum != null && pageNum > 1 ? pageNum : 1;
+        return pageNum != null && pageNum > 1 ? Math.min(pageNum, 10000) : 1;
     }
 
     public void setPageNum(Integer pageNum) {
@@ -333,7 +333,7 @@ public class Search extends BaseXo {
     }
 
     public Integer getPageSize() {
-        return pageSize == null ? 10 : pageSize;
+        return pageSize == null || pageSize < 1 ? 10 : Math.min(pageSize, 10000);
     }
 
     public void setPageSize(Integer pageSize) {

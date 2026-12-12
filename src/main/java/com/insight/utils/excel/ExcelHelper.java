@@ -842,6 +842,7 @@ public class ExcelHelper {
             info.setTypeName(typeName);
             info.setDateFormat(switch (typeName) {
                 case "LocalDate" -> "yyyy-MM-dd";
+                case "LocalTime" -> "HH:mm:ss";
                 case "Date", "LocalDateTime" -> "yyyy-MM-dd HH:mm:ss";
                 default -> null;
             });
