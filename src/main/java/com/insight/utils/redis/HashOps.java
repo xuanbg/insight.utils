@@ -147,7 +147,7 @@ public class HashOps extends KeyOps {
             return;
         }
 
-        Map<String, String> values = new HashMap<>(map.size());
+        var values = new HashMap<String, Object>(map.size());
         map.forEach((k, v) -> {
             if (k != null && v != null) {
                 values.put(k, Json.toJson(v));

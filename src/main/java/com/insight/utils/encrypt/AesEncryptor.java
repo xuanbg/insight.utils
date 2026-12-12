@@ -33,7 +33,7 @@ public final class AesEncryptor {
     }
 
     private static String requireEnvKey() {
-        String key = System.getenv("AES_KEY");
+        var key = System.getenv("AES_KEY");
         if (key == null || key.isBlank()) {
             throw new BusinessException("未配置 AES_KEY（Base64 编码的 16/24/32 字节密钥）");
         }
@@ -46,14 +46,14 @@ public final class AesEncryptor {
         }
 
         try {
-            byte[] iv = new byte[IV_LENGTH];
+            var iv = new byte[IV_LENGTH];
             RANDOM.nextBytes(iv);
 
-            Cipher cipher = Cipher.getInstance(CIPHER);
+            var cipher = Cipher.getInstance(CIPHER);
             cipher.init(Cipher.ENCRYPT_MODE, secretKeySpec, new GCMParameterSpec(TAG_BITS, iv));
 
-            byte[] cipherText = cipher.doFinal(content.getBytes(StandardCharsets.UTF_8));
-            byte[] output = ByteBuffer.allocate(iv.length + cipherText.length)
+            var cipherText = cipher.doFinal(content.getBytes(StandardCharsets.UTF_8));
+            var output = ByteBuffer.allocate(iv.length + cipherText.length)
                     .put(iv).put(cipherText).array();
 
             return Base64.getEncoder().encodeToString(output);
@@ -68,15 +68,15 @@ public final class AesEncryptor {
         }
 
         try {
-            byte[] all = Base64.getDecoder().decode(content);
+            var all = Base64.getDecoder().decode(content);
             if (all.length < IV_LENGTH + TAG_BITS / 8) {
                 throw new BusinessException("AES 密文长度不合法");
             }
 
-            byte[] iv = Arrays.copyOfRange(all, 0, IV_LENGTH);
-            byte[] cipherText = Arrays.copyOfRange(all, IV_LENGTH, all.length);
+            var iv = Arrays.copyOfRange(all, 0, IV_LENGTH);
+            var cipherText = Arrays.copyOfRange(all, IV_LENGTH, all.length);
 
-            Cipher cipher = Cipher.getInstance(CIPHER);
+            var cipher = Cipher.getInstance(CIPHER);
             cipher.init(Cipher.DECRYPT_MODE, secretKeySpec, new GCMParameterSpec(TAG_BITS, iv));
 
             return new String(cipher.doFinal(cipherText), StandardCharsets.UTF_8);

@@ -22,7 +22,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static com.insight.utils.excel.ColumnName.Policy;
 import static com.insight.utils.excel.ColumnName.Policy.Ignorable;
 import static com.insight.utils.excel.ColumnName.Policy.Required;
 
@@ -153,7 +152,7 @@ public class ExcelHelper {
      * @return 是否通过校验
      */
     public Boolean verifyColumns(int sheetIndex, String keys) {
-        String sheetName = workbook.getSheetName(sheetIndex);
+        var sheetName = workbook.getSheetName(sheetIndex);
         return verifyColumns(sheetName, keys);
     }
 
@@ -169,7 +168,7 @@ public class ExcelHelper {
             return true;
         }
 
-        Sheet sheet = workbook.getSheet(sheetName);
+        var sheet = workbook.getSheet(sheetName);
         if (sheet == null) {
             return false;
         }
@@ -195,7 +194,7 @@ public class ExcelHelper {
      * @return 是否通过校验
      */
     public Boolean verifyColumns(int sheetIndex, Class<?> type) {
-        String sheetName = workbook.getSheetName(sheetIndex);
+        var sheetName = workbook.getSheetName(sheetIndex);
         return verifyColumns(sheetName, type);
     }
 
@@ -207,7 +206,7 @@ public class ExcelHelper {
      * @return 是否通过校验
      */
     public Boolean verifyColumns(String sheetName, Class<?> type) {
-        Sheet sheet = workbook.getSheet(sheetName);
+        var sheet = workbook.getSheet(sheetName);
         if (sheet == null || type == null) {
             return false;
         }
@@ -222,7 +221,7 @@ public class ExcelHelper {
         List<String> list = new ArrayList<>();
         getAllFields(type).forEach(i -> {
             if (i.isAnnotationPresent(ColumnName.class)) {
-                Policy policy = i.getAnnotation(ColumnName.class).polic();
+                var policy = i.getAnnotation(ColumnName.class).polic();
                 if (policy.equals(Required)) {
                     list.add(i.getAnnotation(ColumnName.class).value());
                 }
@@ -249,7 +248,7 @@ public class ExcelHelper {
             throw new BusinessException("目录名不可为空");
         }
 
-        File file = new File(dir);
+        var file = new File(dir);
         if (!file.exists() && !file.mkdirs()) {
             throw new BusinessException("目录创建失败: " + dir);
         }
@@ -300,7 +299,7 @@ public class ExcelHelper {
      * @return 文件路径
      */
     public ByteArrayOutputStream exportStream() throws IOException {
-        ByteArrayOutputStream stream = new ByteArrayOutputStream();
+        var stream = new ByteArrayOutputStream();
         if (workbook != null) {
             workbook.write(stream);
             stream.close();
@@ -353,7 +352,7 @@ public class ExcelHelper {
      * @return 指定类型的集合
      */
     public <T> List<T> importSheet(int sheetIndex, Class<T> type) throws Exception {
-        String name = workbook.getSheetName(sheetIndex);
+        var name = workbook.getSheetName(sheetIndex);
         return importSheet(name, type);
     }
 
@@ -366,7 +365,7 @@ public class ExcelHelper {
      * @return 指定类型的集合
      */
     public <T> List<T> importSheet(String sheetName, Class<T> type) throws Exception {
-        Sheet sheet = workbook.getSheet(sheetName);
+        var sheet = workbook.getSheet(sheetName);
         return toList(sheet, type);
     }
 
@@ -418,13 +417,13 @@ public class ExcelHelper {
         }
 
         // 创建Sheet并生成标题行
-        Class<?> type = list.get(0).getClass();
-        Sheet sheet = createTitel(sheetName, type);
+        var type = list.get(0).getClass();
+        var sheet = createTitel(sheetName, type);
 
         // 根据字段类型设置单元格格式并生成数据
-        for (int i = 0; i < list.size(); i++) {
-            Row row = sheet.createRow(i + 1);
-            T item = list.get(i);
+        for (var i = 0; i < list.size(); i++) {
+            var row = sheet.createRow(i + 1);
+            var item = list.get(i);
             if (item == null) {
                 continue;
             }
@@ -446,13 +445,13 @@ public class ExcelHelper {
             sheetName = "Sheet" + (workbook.getNumberOfSheets() + 1);
         }
 
-        Sheet sheet = workbook.createSheet(sheetName);
-        Row row = sheet.createRow(0);
-        for (int i = 0; i < exportFields.size(); i++) {
-            FieldInfo info = exportFields.get(i);
+        var sheet = workbook.createSheet(sheetName);
+        var row = sheet.createRow(0);
+        for (var i = 0; i < exportFields.size(); i++) {
+            var info = exportFields.get(i);
 
-            Cell cell = row.createCell(i, CellType.STRING);
-            String columnName = info.getColumnName();
+            var cell = row.createCell(i, CellType.STRING);
+            var columnName = info.getColumnName();
             cell.setCellValue(columnName == null ? info.getFiledName() : columnName);
         }
 
@@ -468,41 +467,41 @@ public class ExcelHelper {
      * @param <T>  类型参数
      */
     private <T> void writeRow(Row row, T item, Class<?> type) throws NoSuchFieldException, IllegalAccessException {
-        for (int i = 0; i < exportFields.size(); i++) {
-            FieldInfo info = exportFields.get(i);
-            CellType cellType = getCellType(info.getTypeName());
-            Cell cell = row.createCell(i, cellType);
+        for (var i = 0; i < exportFields.size(); i++) {
+            var info = exportFields.get(i);
+            var cellType = getCellType(info.getTypeName());
+            var cell = row.createCell(i, cellType);
 
-            Field field = findField(type, info.getFiledName());
+            var field = findField(type, info.getFiledName());
             field.setAccessible(true);
-            Object value = field.get(item);
+            var value = field.get(item);
             if (value == null) {
                 continue;
             }
 
-            String val = value.toString();
+            var val = value.toString();
             switch (cellType) {
                 case NUMERIC -> cell.setCellValue(Double.parseDouble(val));
                 case BOOLEAN -> cell.setCellValue(Boolean.parseBoolean(val));
                 default -> {
                     switch (info.getTypeName()) {
                         case "Date":
-                            SimpleDateFormat format = new SimpleDateFormat(info.getDateFormat());
+                            var format = new SimpleDateFormat(info.getDateFormat());
                             cell.setCellValue(format.format(value));
                             break;
                         case "LocalDate":
-                            DateTimeFormatter f1 = DateTimeFormatter.ofPattern(info.getDateFormat());
-                            LocalDate date = (LocalDate) value;
+                            var f1 = DateTimeFormatter.ofPattern(info.getDateFormat());
+                            var date = (LocalDate) value;
                             cell.setCellValue(date.format(f1));
                             break;
                         case "LocalTime":
-                            DateTimeFormatter f3 = DateTimeFormatter.ofPattern(info.getDateFormat());
-                            LocalTime lt = (LocalTime) value;
+                            var f3 = DateTimeFormatter.ofPattern(info.getDateFormat());
+                            var lt = (LocalTime) value;
                             cell.setCellValue(lt.format(f3));
                             break;
                         case "LocalDateTime":
-                            DateTimeFormatter f2 = DateTimeFormatter.ofPattern(info.getDateFormat());
-                            LocalDateTime time = (LocalDateTime) value;
+                            var f2 = DateTimeFormatter.ofPattern(info.getDateFormat());
+                            var time = (LocalDateTime) value;
                             cell.setCellValue(time.format(f2));
                             break;
                         default:
@@ -553,9 +552,9 @@ public class ExcelHelper {
         }
 
         // 从第二行开始读取正文内容(第一行为标题行)
-        for (int i = 1; i <= sheet.getLastRowNum(); i++) {
-            Row row = sheet.getRow(i);
-            T item = readRow(row, type);
+        for (var i = 1; i <= sheet.getLastRowNum(); i++) {
+            var row = sheet.getRow(i);
+            var item = readRow(row, type);
             if (item != null) {
                 table.add(item);
             }
@@ -576,26 +575,26 @@ public class ExcelHelper {
         }
 
         // 顺序读取行内的每个单元格的数据并赋值给对应的字段
-        T item = type.getDeclaredConstructor().newInstance();
+        var item = type.getDeclaredConstructor().newInstance();
         Integer nullCount = 0;
-        for (int i = 0; i < title.size(); i++) {
-            String colName = title.get(i);
+        for (var i = 0; i < title.size(); i++) {
+            var colName = title.get(i);
 
             // 如当前单元格所在列未在指定类型中定义,则跳过该单元格
-            Optional<FieldInfo> optional = fieldInfos.stream().filter(f -> colName.equals(f.getColumnName()) || colName.equals(f.getFiledName())).findFirst();
+            var optional = fieldInfos.stream().filter(f -> colName.equals(f.getColumnName()) || colName.equals(f.getFiledName())).findFirst();
             if (optional.isEmpty()) {
                 nullCount++;
                 continue;
             }
 
             // 选择单元格对应字段并初始化
-            FieldInfo info = optional.get();
-            Field field = findField(type, info.getFiledName());
+            var info = optional.get();
+            var field = findField(type, info.getFiledName());
             field.setAccessible(true);
 
             // 读取单元格数据,给字段赋值
-            Cell cell = row.getCell(i);
-            Object value = readCell(cell, field.getType());
+            var cell = row.getCell(i);
+            var value = readCell(cell, field.getType());
             if (value == null) {
                 nullCount++;
             }
@@ -620,7 +619,7 @@ public class ExcelHelper {
 
         // 枚举按文本读取
         if (fieldType.isEnum()) {
-            String text = new DataFormatter().formatCellValue(cell).trim();
+            var text = new DataFormatter().formatCellValue(cell).trim();
             if (text.isEmpty()) {
                 return null;
             }
@@ -634,10 +633,10 @@ public class ExcelHelper {
             }
         }
 
-        String type = fieldType.getSimpleName();
+        var type = fieldType.getSimpleName();
         switch (cell.getCellType()) {
             case STRING -> {
-                String value = cell.getStringCellValue();
+                var value = cell.getStringCellValue();
                 switch (type) {
                     case "Date", "LocalDate", "LocalDateTime", "LocalTime" -> {
                         return parseDateValue(value, type);
@@ -725,7 +724,7 @@ public class ExcelHelper {
      * @return 日期值
      */
     private Object readDateCell(Cell cell, String type) {
-        Date date = cell.getDateCellValue();
+        var date = cell.getDateCellValue();
         if (date == null) {
             return null;
         }
@@ -818,7 +817,7 @@ public class ExcelHelper {
         }
 
         var formatter = new DataFormatter();
-        for (int i = 0; i < row.getLastCellNum(); i++) {
+        for (var i = 0; i < row.getLastCellNum(); i++) {
             var cell = row.getCell(i);
             title.add(cell == null ? "" : formatter.formatCellValue(cell));
         }
@@ -872,7 +871,7 @@ public class ExcelHelper {
      */
     private static List<Field> getAllFields(Class<?> type) {
         List<Field> fields = new ArrayList<>();
-        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+        for (var c = type; c != null && c != Object.class; c = c.getSuperclass()) {
             Collections.addAll(fields, c.getDeclaredFields());
         }
 
@@ -888,7 +887,7 @@ public class ExcelHelper {
      * @throws NoSuchFieldException 如果未找到字段
      */
     private static Field findField(Class<?> type, String name) throws NoSuchFieldException {
-        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+        for (var c = type; c != null && c != Object.class; c = c.getSuperclass()) {
             try {
                 return c.getDeclaredField(name);
             } catch (NoSuchFieldException ignored) {

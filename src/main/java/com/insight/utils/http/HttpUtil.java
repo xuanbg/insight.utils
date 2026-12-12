@@ -75,8 +75,8 @@ public final class HttpUtil {
      * @return 数据实体
      */
     public static <T> T get(String url, Map<String, String> headers, String encoding, Class<T> type) {
-        HttpGet request = new HttpGet(url);
-        String result = execute(request, headers, encoding);
+        var request = new HttpGet(url);
+        var result = execute(request, headers, encoding);
 
         return Json.toBean(result, type);
     }
@@ -146,8 +146,8 @@ public final class HttpUtil {
      * @return 数据实体
      */
     public static <T> T post(String url, Object body, Map<String, String> headers, String encoding, Class<T> type) {
-        HttpPost request = new HttpPost(url);
-        String contentType = headers == null ? null : headers.get("Content-Type");
+        var request = new HttpPost(url);
+        var contentType = headers == null ? null : headers.get("Content-Type");
         if (contentType == null && headers != null) {
             contentType = headers.entrySet().stream()
                     .filter(e -> "Content-Type".equalsIgnoreCase(e.getKey()))
@@ -156,13 +156,13 @@ public final class HttpUtil {
                     .orElse(null);
         }
 
-        String lowerType = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
+        var lowerType = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
         if (body != null) {
             if (lowerType.isEmpty() || lowerType.contains("json")) {
-                String val = Json.toJson(body);
+                var val = Json.toJson(body);
                 request.setEntity(new StringEntity(val, ContentType.APPLICATION_JSON));
             } else if (lowerType.contains("multipart")) {
-                MultipartEntityBuilder multipartEntityBuilder = MultipartEntityBuilder.create();
+                var multipartEntityBuilder = MultipartEntityBuilder.create();
                 Json.toStringValueMap(body).forEach(multipartEntityBuilder::addTextBody);
                 request.setEntity(multipartEntityBuilder.build());
             } else if (lowerType.contains("urlencoded")) {
@@ -176,7 +176,7 @@ public final class HttpUtil {
             }
         }
 
-        String result = execute(request, headers, encoding);
+        var result = execute(request, headers, encoding);
         return Json.toBean(result, type);
     }
 
@@ -245,13 +245,13 @@ public final class HttpUtil {
      * @return 数据实体
      */
     public static <T> T put(String url, Object body, Map<String, String> headers, String encoding, Class<T> type) {
-        HttpPut request = new HttpPut(url);
+        var request = new HttpPut(url);
         if (body != null) {
             HttpEntity entity = new StringEntity(Json.toJson(body), ContentType.APPLICATION_JSON);
             request.setEntity(entity);
         }
 
-        String result = execute(request, headers, encoding);
+        var result = execute(request, headers, encoding);
         return Json.toBean(result, type);
     }
 
@@ -320,13 +320,13 @@ public final class HttpUtil {
      * @return 数据实体
      */
     public static <T> T delete(String url, Object body, Map<String, String> headers, String encoding, Class<T> type) {
-        HttpDeleteWithBody request = new HttpDeleteWithBody(url);
+        var request = new HttpDeleteWithBody(url);
         if (body != null) {
             HttpEntity entity = new StringEntity(Json.toJson(body), ContentType.APPLICATION_JSON);
             request.setEntity(entity);
         }
 
-        String result = execute(request, headers, encoding);
+        var result = execute(request, headers, encoding);
         return Json.toBean(result, type);
     }
 
@@ -342,12 +342,12 @@ public final class HttpUtil {
             headers.forEach(request::setHeader);
         }
 
-        try (CloseableHttpResponse response = HTTPCLIENT.execute(request)) {
+        try (var response = HTTPCLIENT.execute(request)) {
             if (response == null) {
                 throw new BusinessException("请求未响应");
             }
 
-            HttpEntity entity = response.getEntity();
+            var entity = response.getEntity();
             return entity == null ? "" : EntityUtils.toString(entity, encoding);
         } catch (IOException ex) {
             throw new BusinessException(ex.getMessage());

@@ -39,7 +39,8 @@ public class KeyOps {
      * @return 过期时间
      */
     public static long getExpire(String key) {
-        return REDIS.getExpire(key);
+        var expire = REDIS.getExpire(key);
+        return expire == null ? -2L : expire;
     }
 
     /**
