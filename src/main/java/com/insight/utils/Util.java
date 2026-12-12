@@ -473,8 +473,15 @@ public final class Util {
      * @return 整型集合
      */
     public static List<Integer> toIntList(String str) {
-        var list = toStringList(str, ",");
-        return list.stream().map(Integer::parseInt).collect(Collectors.toList());
+        if (isEmpty(str)) {
+            return new ArrayList<>();
+        }
+
+        return Arrays.stream(str.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .map(Integer::parseInt)
+                .collect(Collectors.toList());
     }
 
     /**
@@ -484,8 +491,15 @@ public final class Util {
      * @return 长整型集合
      */
     public static List<Long> toLongList(String str) {
-        var list = toStringList(str, ",");
-        return list.stream().map(Long::parseLong).collect(Collectors.toList());
+        if (isEmpty(str)) {
+            return new ArrayList<>();
+        }
+
+        return Arrays.stream(str.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .map(Long::parseLong)
+                .collect(Collectors.toList());
     }
 
     /**

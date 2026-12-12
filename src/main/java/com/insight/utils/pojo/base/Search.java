@@ -5,8 +5,11 @@ import com.insight.utils.Util;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * @author 宣炳刚
@@ -358,10 +361,18 @@ public class Search extends BaseXo {
             return "id desc";
         }
 
-        var value = orderBy.trim()
-                .replaceAll("(?i)\\bdesc\\b", "desc")
-                .replaceAll("(?i)\\basc\\b", "asc");
-        return Util.camelToUnderScore(value);
+        return Arrays.stream(orderBy.trim().split("\\s*,\\s*"))
+                .map(item -> {
+                    var parts = item.trim().split("\\s+");
+                    var column = parts[0];
+                    column = column.equals(column.toUpperCase(Locale.ROOT))
+                            ? column.toLowerCase(Locale.ROOT)
+                            : Util.camelToUnderScore(column);
+
+                    return parts.length > 1
+                            ? column + " " + parts[1].toLowerCase(Locale.ROOT)
+                            : column;
+                }).collect(Collectors.joining(", "));
     }
 
     public void setOrderBy(String orderBy) {

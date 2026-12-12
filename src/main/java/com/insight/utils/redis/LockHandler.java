@@ -26,7 +26,7 @@ public class LockHandler {
     /**
      * 默认100ms尝试一次
      */
-    private final static int LOCK_TRY_INTERVAL = 300;
+    private final static int LOCK_TRY_INTERVAL = 100;
     /**
      * 默认尝试3s
      */
@@ -36,9 +36,9 @@ public class LockHandler {
      * 操作redis获取全局锁
      *
      * @param param       锁的名称
-     * @param timeout     超时时间(秒)
+     * @param timeout     超时时间(毫秒)
      * @param tryInterval 多少ms尝试一次
-     * @param expire      过期时间(秒)
+     * @param expire      锁过期时间(毫秒)
      * @return true 获取成功，false获取失败
      */
     public boolean getLock(LockParam param, int timeout, int tryInterval, int expire) {

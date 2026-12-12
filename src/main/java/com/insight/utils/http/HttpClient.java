@@ -55,12 +55,12 @@ public final class HttpClient {
     /**
      * 数据传输过程中数据包之间间隔的最大时间
      */
-    public static final int SOCKET_TIMEOUT = 600 * SECONDS;
+    public static final int SOCKET_TIMEOUT = 30 * SECONDS;
 
     /**
      * 三次握手完成时间
      */
-    public static final int CONNECT_TIMEOUT = 300 * SECONDS;
+    public static final int CONNECT_TIMEOUT = 10 * SECONDS;
 
     /**
      * 从连接池获取连接的超时时间

@@ -103,11 +103,15 @@ public final class Json {
             return null;
         }
 
+        if (type == String.class) {
+            return type.cast(json);
+        }
+
         try {
             LOGGER.debug("JSON字符串是：{}", json);
             return MAPPER.readValue(json, type);
         } catch (JacksonException e) {
-            if (!json.stripLeading().startsWith("{")){
+            if (!json.stripLeading().startsWith("{")) {
                 return null;
             }
 

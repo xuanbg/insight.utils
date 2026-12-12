@@ -16,10 +16,7 @@ import org.apache.http.util.EntityUtils;
 
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * @author 宣炳刚
@@ -151,6 +148,15 @@ public final class HttpUtil {
     public static <T> T post(String url, Object body, Map<String, String> headers, String encoding, Class<T> type) {
         HttpPost request = new HttpPost(url);
         String contentType = headers == null ? null : headers.get("Content-Type");
+        if (contentType == null && headers != null) {
+            contentType = headers.entrySet().stream()
+                    .filter(e -> "Content-Type".equalsIgnoreCase(e.getKey()))
+                    .map(Map.Entry::getValue)
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        String lowerType = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
         if (body != null) {
             if (contentType == null || contentType.isEmpty() || contentType.contains("json")) {
                 String val = Json.toJson(body);

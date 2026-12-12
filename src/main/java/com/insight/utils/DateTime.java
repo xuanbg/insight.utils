@@ -227,6 +227,10 @@ public final class DateTime {
      * @return LocalDateTime
      */
     public static LocalDateTime autoParseDateTime(String time) {
+        if (time == null || time.isEmpty()) {
+            throw new BusinessException("时间日期不能为空");
+        }
+
         String value = time.replaceAll("\\D+", "/");
         for (Map.Entry<String, String> entry : FORMAT_MAP.entrySet()) {
             if (Pattern.compile(entry.getKey()).matcher(value).matches()) {
