@@ -1,0 +1,141 @@
+package com.insight.utils.redis;
+
+import com.insight.utils.pojo.base.BusinessException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * {@link HashOps} 单元测试
+ */
+class HashOpsTest {
+
+    @BeforeEach
+    void setUp() {
+        TestRedis.reset();
+    }
+
+    @Test
+    void hasKey() {
+        when(TestRedis.HASH.hasKey("k", "f")).thenReturn(true);
+        assertTrue(HashOps.hasKey("k", "f"));
+
+        assertThrows(BusinessException.class, () -> HashOps.hasKey("k", null));
+    }
+
+    @Test
+    void get() {
+        when(TestRedis.HASH.get("k", "f")).thenReturn("v");
+        assertEquals("v", HashOps.get("k", "f"));
+        assertNull(HashOps.get("k", "missing"));
+
+        assertThrows(BusinessException.class, () -> HashOps.get("k", null));
+    }
+
+    @Test
+    void getTyped() {
+        when(TestRedis.HASH.get("k", "f")).thenReturn("{\"name\":\"n\"}");
+        var bean = HashOps.get("k", "f", Bean.class);
+        assertEquals("n", bean.getName());
+
+        assertNull(HashOps.get("k", "missing", Bean.class));
+        assertThrows(BusinessException.class, () -> HashOps.get("k", null, Bean.class));
+    }
+
+    @Test
+    void entries() {
+        Map<Object, Object> map = new HashMap<>();
+        map.put("name", "n");
+        when(TestRedis.HASH.entries("k")).thenReturn(map);
+
+        assertEquals(map, HashOps.entries("k"));
+        assertEquals("n", HashOps.entries("k", Bean.class).getName());
+    }
+
+    @Test
+    void keys() {
+        Set<Object> keys = new HashSet<>();
+        keys.add("a");
+        when(TestRedis.HASH.keys("k")).thenReturn(keys);
+
+        assertEquals(List.of("a"), HashOps.keys("k"));
+    }
+
+    @Test
+    void values() {
+        List<Object> values = List.of("a", "b");
+        when(TestRedis.HASH.values("k")).thenReturn(values);
+
+        assertEquals(values, HashOps.values("k"));
+    }
+
+    @Test
+    void valuesTyped() {
+        List<Object> values = List.of(Map.of("name", "n"));
+        when(TestRedis.HASH.values("k")).thenReturn(values);
+
+        var beans = HashOps.values("k", Bean.class);
+        assertEquals(1, beans.size());
+        assertEquals("n", beans.get(0).getName());
+    }
+
+    @Test
+    void put() {
+        HashOps.put("k", "f", "v");
+        verify(TestRedis.HASH).put("k", "f", "v");
+
+        HashOps.put("k", "f", Map.of("a", 1));
+        verify(TestRedis.HASH).put("k", "f", "{\"a\":1}");
+
+        HashOps.put("k", 1, "v");
+        verify(TestRedis.HASH).put("k", "1", "v");
+
+        assertThrows(BusinessException.class, () -> HashOps.put("k", null, "v"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void putAll() {
+        HashOps.putAll("k", Map.of("a", "x", "b", List.of(1, 2)));
+
+        ArgumentCaptor<Map> captor = ArgumentCaptor.forClass(Map.class);
+        verify(TestRedis.HASH).putAll(org.mockito.ArgumentMatchers.eq("k"), captor.capture());
+
+        var captured = captor.getValue();
+        assertEquals("x", captured.get("a"));
+        assertEquals("[1,2]", captured.get("b"));
+
+        HashOps.putAll("empty", Map.of());
+        HashOps.putAll("null", null);
+    }
+
+    @Test
+    void delete() {
+        HashOps.delete("k", "f");
+        verify(TestRedis.HASH).delete("k", "f");
+
+        assertThrows(BusinessException.class, () -> HashOps.delete("k", null));
+    }
+
+    public static class Bean {
+        private String name;
+
+        public String getName() {
+            return name;
+        }
+
+        public void setName(String name) {
+            this.name = name;
+        }
+    }
+}
