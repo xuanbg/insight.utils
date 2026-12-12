@@ -30,7 +30,13 @@ public final class StringOps extends KeyOps {
      */
     public static <T> T get(String key, Class<T> type) {
         var val = REDIS.opsForValue().get(key);
-        if (val == null) return null;
+        if (val == null) {
+            return null;
+        }
+
+        if (type == String.class) {
+            return type.cast(val);
+        }
 
         return Json.toBean(val, type);
     }

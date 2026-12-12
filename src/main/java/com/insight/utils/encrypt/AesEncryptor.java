@@ -1,7 +1,5 @@
 package com.insight.utils.encrypt;
 
-
-import com.insight.utils.common.Base64Encryptor;
 import com.insight.utils.pojo.base.BusinessException;
 
 import javax.crypto.Cipher;
@@ -13,98 +11,94 @@ import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
 
-/**
- * @author duxl
- * @date 2017-08-23
- * @remark AES加解密类
- */
 public final class AesEncryptor {
 
-    /**
-     * 指定AES算法
-     */
-    private static final String KEY_ALGORITHM = "AES";
-    /**
-     * 默认密码算法
-     */
-    private static final String DEFAULT_CIPHER_ALGORITHM = "AES/GCM/NoPadding";
+    private static final String CIPHER = "AES/GCM/NoPadding";
+    private static final int IV_LENGTH = 12;
+    private static final int TAG_BITS = 128;
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final SecretKeySpec secretKeySpec;
 
     /**
-     * 密钥key
-     */
-    private static final String defaultKey = "apinaes";
-    /**
-     * 加密秘钥
-     */
-    SecretKeySpec secretKeySpec = null;
-
-    /**
-     * 默认构造函数
+     * 不再提供硬编码默认密钥。
+     * 保留无参构造仅为兼容旧调用，实际密钥从环境变量 AES_KEY 读取。
      */
     public AesEncryptor() {
-        this(defaultKey);
+        this(requireEnvKey());
     }
 
-    /**
-     * 使用指定的密钥键
-     *
-     * @param key 密钥键
-     */
     public AesEncryptor(String key) {
-        secretKeySpec = getSecretKey(key);
+        this.secretKeySpec = getSecretKey(key);
     }
 
-    /**
-     * AES 加密操作
-     *
-     * @param content 待加密内容
-     * @return 返回Base64转码后的加密数据
-     */
+    private static String requireEnvKey() {
+        String key = System.getenv("AES_KEY");
+        if (key == null || key.isBlank()) {
+            throw new BusinessException("未配置 AES_KEY（Base64 编码的 16/24/32 字节密钥）");
+        }
+        return key;
+    }
+
     public String encrypt(String content) {
+        if (content == null) {
+            return null;
+        }
+
         try {
-            var iv = new byte[12];
-            SecureRandom.getInstanceStrong().nextBytes(iv);
+            byte[] iv = new byte[IV_LENGTH];
+            RANDOM.nextBytes(iv);
 
-            var cipher = Cipher.getInstance(DEFAULT_CIPHER_ALGORITHM);
-            cipher.init(Cipher.ENCRYPT_MODE, secretKeySpec, new GCMParameterSpec(128, iv));
+            Cipher cipher = Cipher.getInstance(CIPHER);
+            cipher.init(Cipher.ENCRYPT_MODE, secretKeySpec, new GCMParameterSpec(TAG_BITS, iv));
 
-            var bytes = cipher.doFinal(Base64Encryptor.decode(content));
-            var result = ByteBuffer.allocate(12 + bytes.length).put(iv).put(bytes).array();
-            return Base64Encryptor.encode(result);
+            byte[] cipherText = cipher.doFinal(content.getBytes(StandardCharsets.UTF_8));
+            byte[] output = ByteBuffer.allocate(iv.length + cipherText.length)
+                    .put(iv).put(cipherText).array();
+
+            return Base64.getEncoder().encodeToString(output);
         } catch (Exception e) {
-            throw new BusinessException(e.getMessage());
+            throw new BusinessException("AES 加密失败: " + e.getMessage());
         }
     }
 
-    /**
-     * AES 解密操作
-     *
-     * @param content 密文
-     * @return 明文
-     */
     public String decrypt(String content) {
+        if (content == null || content.isBlank()) {
+            return null;
+        }
+
         try {
-            var bytes = Base64Encryptor.decode(content);
-            var iv = Arrays.copyOfRange(bytes, 0, 12);
-            var result = Arrays.copyOfRange(bytes, 12, bytes.length);
+            byte[] all = Base64.getDecoder().decode(content);
+            if (all.length < IV_LENGTH + TAG_BITS / 8) {
+                throw new BusinessException("AES 密文长度不合法");
+            }
 
-            var cipher = Cipher.getInstance(DEFAULT_CIPHER_ALGORITHM);
-            cipher.init(Cipher.DECRYPT_MODE, secretKeySpec, new GCMParameterSpec(128, iv));
+            byte[] iv = Arrays.copyOfRange(all, 0, IV_LENGTH);
+            byte[] cipherText = Arrays.copyOfRange(all, IV_LENGTH, all.length);
 
-            return new String(cipher.doFinal(result), StandardCharsets.UTF_8);
+            Cipher cipher = Cipher.getInstance(CIPHER);
+            cipher.init(Cipher.DECRYPT_MODE, secretKeySpec, new GCMParameterSpec(TAG_BITS, iv));
+
+            return new String(cipher.doFinal(cipherText), StandardCharsets.UTF_8);
+        } catch (BusinessException e) {
+            throw e;
         } catch (Exception e) {
-            throw new BusinessException(e.getMessage());
+            throw new BusinessException("AES 解密失败: " + e.getMessage());
         }
     }
 
-    /**
-     * 生成加密秘钥
-     *
-     * @return SecretKeySpec
-     */
-    private SecretKeySpec getSecretKey(final String key) {
-        // key 必须是 Base64/Hex 编码的 16/24/32 字节密钥，或由配置中心下发
-        byte[] keyBytes = Base64.getDecoder().decode(key);
+    private static SecretKeySpec getSecretKey(String key) {
+        if (key == null || key.isBlank()) {
+            throw new BusinessException("AES 密钥不能为空");
+        }
+
+        byte[] keyBytes;
+        try {
+            keyBytes = Base64.getDecoder().decode(key);
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("AES 密钥必须是合法的 Base64 字符串");
+        }
+
         if (keyBytes.length != 16 && keyBytes.length != 24 && keyBytes.length != 32) {
             throw new BusinessException("AES 密钥长度必须为 128/192/256 位");
         }

@@ -58,7 +58,7 @@ public final class Json {
         }
 
         try {
-            return MAPPER.writeValueAsString(obj);
+            return obj instanceof String s ? s : MAPPER.writeValueAsString(obj);
         } catch (JacksonException e) {
             throw new BusinessException("对象序列化失败！失败原因是：" + e.getMessage());
         }
