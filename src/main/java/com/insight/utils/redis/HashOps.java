@@ -3,6 +3,7 @@ package com.insight.utils.redis;
 import com.insight.utils.Json;
 import com.insight.utils.pojo.base.BusinessException;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -141,8 +142,19 @@ public class HashOps extends KeyOps {
      * @param obj 对象
      */
     public static void putAll(String key, Object obj) {
-        var map = Json.toStringValueMap(obj);
-        REDIS.opsForHash().putAll(key, map);
+        var map = Json.toMap(obj);
+        if (map == null || map.isEmpty()) {
+            return;
+        }
+
+        Map<String, String> values = new HashMap<>(map.size());
+        map.forEach((k, v) -> {
+            if (k != null && v != null) {
+                values.put(k, Json.toJson(v));
+            }
+        });
+
+        REDIS.opsForHash().putAll(key, values);
     }
 
     /**

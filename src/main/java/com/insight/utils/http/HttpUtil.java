@@ -158,14 +158,14 @@ public final class HttpUtil {
 
         String lowerType = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
         if (body != null) {
-            if (contentType == null || contentType.isEmpty() || contentType.contains("json")) {
+            if (lowerType.isEmpty() || lowerType.contains("json")) {
                 String val = Json.toJson(body);
                 request.setEntity(new StringEntity(val, ContentType.APPLICATION_JSON));
-            } else if (contentType.contains("multipart")) {
+            } else if (lowerType.contains("multipart")) {
                 MultipartEntityBuilder multipartEntityBuilder = MultipartEntityBuilder.create();
                 Json.toStringValueMap(body).forEach(multipartEntityBuilder::addTextBody);
                 request.setEntity(multipartEntityBuilder.build());
-            } else if (contentType.contains("urlencoded")) {
+            } else if (lowerType.contains("urlencoded")) {
                 List<NameValuePair> list = new ArrayList<>();
                 Json.toStringValueMap(body).forEach((k, v) -> list.add(new BasicNameValuePair(k, v)));
                 try {

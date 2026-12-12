@@ -349,7 +349,7 @@ public class Search extends BaseXo {
     }
 
     public Integer getOffset() {
-        return offset == null ? ((getPageNum() - 1) * getPageSize()) : offset;
+        return offset == null ? (getPageNum() - 1) * getPageSize() : Math.max(offset, 0);
     }
 
     public void setOffset(Integer offset) {

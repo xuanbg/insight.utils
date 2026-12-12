@@ -16,6 +16,7 @@ import java.nio.file.Paths;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -249,8 +250,12 @@ public class ExcelHelper {
         }
 
         File file = new File(dir);
-        if (!file.exists() && !file.isDirectory()) {
+        if (!file.exists() && !file.mkdirs()) {
             throw new BusinessException("目录创建失败: " + dir);
+        }
+
+        if (!file.isDirectory()) {
+            throw new BusinessException("目标路径不是目录: " + dir);
         }
 
         var path = dir + "/" + fileName + suffix;
@@ -490,6 +495,11 @@ public class ExcelHelper {
                             LocalDate date = (LocalDate) value;
                             cell.setCellValue(date.format(f1));
                             break;
+                        case "LocalTime":
+                            DateTimeFormatter f3 = DateTimeFormatter.ofPattern(info.getDateFormat());
+                            LocalTime lt = (LocalTime) value;
+                            cell.setCellValue(lt.format(f3));
+                            break;
                         case "LocalDateTime":
                             DateTimeFormatter f2 = DateTimeFormatter.ofPattern(info.getDateFormat());
                             LocalDateTime time = (LocalDateTime) value;
@@ -580,13 +590,12 @@ public class ExcelHelper {
 
             // 选择单元格对应字段并初始化
             FieldInfo info = optional.get();
-            String filedType = info.getTypeName();
             Field field = findField(type, info.getFiledName());
             field.setAccessible(true);
 
             // 读取单元格数据,给字段赋值
             Cell cell = row.getCell(i);
-            Object value = readCell(cell, filedType);
+            Object value = readCell(cell, field.getType());
             if (value == null) {
                 nullCount++;
             }
@@ -600,20 +609,37 @@ public class ExcelHelper {
     /**
      * 读取单元格数据
      *
-     * @param cell 单元格
-     * @param type 对应字段数据类型
+     * @param cell      单元格
+     * @param fieldType 对应字段数据类型
      * @return 单元格数据
      */
-    private Object readCell(Cell cell, String type) {
+    private Object readCell(Cell cell, Class<?> fieldType) {
         if (cell == null) {
             return null;
         }
 
+        // 枚举按文本读取
+        if (fieldType.isEnum()) {
+            String text = new DataFormatter().formatCellValue(cell).trim();
+            if (text.isEmpty()) {
+                return null;
+            }
+
+            try {
+                @SuppressWarnings({"unchecked", "rawtypes"})
+                Object value = Enum.valueOf((Class) fieldType, text);
+                return value;
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+        }
+
+        String type = fieldType.getSimpleName();
         switch (cell.getCellType()) {
             case STRING -> {
                 String value = cell.getStringCellValue();
                 switch (type) {
-                    case "Date", "LocalDate", "LocalDateTime" -> {
+                    case "Date", "LocalDate", "LocalDateTime", "LocalTime" -> {
                         return parseDateValue(value, type);
                     }
                     case "boolean", "Boolean" -> {
@@ -671,7 +697,7 @@ public class ExcelHelper {
      * @return 是否为日期类型
      */
     private static boolean isDateType(String type) {
-        return "Date".equals(type) || "LocalDate".equals(type) || "LocalDateTime".equals(type);
+        return "Date".equals(type) || "LocalDate".equals(type) || "LocalDateTime".equals(type) || "LocalTime".equals(type);
     }
 
     /**
@@ -686,10 +712,18 @@ public class ExcelHelper {
             case "Date" -> Date.from(DateTime.autoParseDateTime(value)
                     .atZone(ZoneId.systemDefault()).toInstant());
             case "LocalDate" -> DateTime.autoParseDate(value);
+            case "LocalTime" -> LocalTime.parse(value.trim());
             default -> DateTime.autoParseDateTime(value);
         };
     }
 
+    /**
+     * 读取日期单元格数据
+     *
+     * @param cell 单元格
+     * @param type 类型
+     * @return 日期值
+     */
     private Object readDateCell(Cell cell, String type) {
         Date date = cell.getDateCellValue();
         if (date == null) {
@@ -699,6 +733,7 @@ public class ExcelHelper {
         return switch (type) {
             case "Date" -> date;
             case "LocalDate" -> date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+            case "LocalTime" -> date.toInstant().atZone(ZoneId.systemDefault()).toLocalTime();
             default -> date.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime();
         };
     }
@@ -741,6 +776,7 @@ public class ExcelHelper {
             case "Date" -> field.set(item, Date.from(DateTime.autoParseDateTime(val)
                     .atZone(ZoneId.systemDefault()).toInstant()));
             case "LocalDate" -> field.set(item, DateTime.autoParseDate(val));
+            case "LocalTime" -> field.set(item, LocalTime.parse(val));
             case "LocalDateTime" -> field.set(item, DateTime.autoParseDateTime(val));
             case "String" -> field.set(item, val);
             default -> field.set(item, value);

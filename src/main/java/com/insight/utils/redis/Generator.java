@@ -71,6 +71,10 @@ public final class Generator {
      * @return 编码
      */
     public static String newCode(String format, String group, Boolean isEncrypt) {
+        if (group == null) {
+            return "分组不能为空！";
+        }
+
         if (format == null) {
             return "编码格式不正确！";
         }
@@ -78,6 +82,10 @@ public final class Generator {
         int index = format.indexOf("#");
         if (index < 0) {
             return "编码格式不正确！需要有流水号段，例如：#4";
+        }
+
+        if (index + 1 >= format.length()) {
+            return "编码格式不正确！流水号位必须为数字";
         }
 
         char lengthChar = format.charAt(index + 1);
