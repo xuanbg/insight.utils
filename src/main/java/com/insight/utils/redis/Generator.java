@@ -1,6 +1,7 @@
 package com.insight.utils.redis;
 
 import com.insight.utils.Json;
+import com.insight.utils.Util;
 import com.insight.utils.common.ContextHolder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,14 +35,14 @@ public final class Generator {
         if (set == null || set.isEmpty()) {
             List<String> list = new ArrayList<>();
             for (var i = 0; i < 100; i++) {
-                list.add(flushLeft(i, 2));
+                list.add(Util.flushLeft(i, 2));
             }
 
             var random = new Random();
             set = new HashMap<>(128);
             for (var i = 0; i < 100; i++) {
                 var index = random.nextInt(100 - i);
-                set.put(flushLeft(i, 2), list.get(index));
+                set.put(Util.flushLeft(i, 2), list.get(index));
                 list.remove(index);
             }
 
@@ -132,7 +133,7 @@ public final class Generator {
 
             StringOps.set(key, no);
 
-            var code = flushLeft(no, len);
+            var code = Util.flushLeft(no, len);
             var l = code.length();
             if (l > len) {
                 code = code.substring(l - len);
@@ -152,19 +153,6 @@ public final class Generator {
                 logger.error("释放锁失败: {}", e.getMessage());
             }
         }
-    }
-
-    /**
-     * 数字转固定长度字符串,左补零
-     *
-     * @param num 输入数字
-     * @param len 字符串长度
-     * @return 转换后的字符串
-     */
-    private static String flushLeft(int num, int len) {
-        var format = "%0" + len + "d";
-
-        return String.format(format, num);
     }
 
     /**
