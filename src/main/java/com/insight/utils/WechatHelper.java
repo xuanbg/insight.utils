@@ -30,7 +30,7 @@ public final class WechatHelper {
         String url = buildGetTokenUrl(code, weChatAppId, secret);
         String tokenJson = HttpClient.get(url, null, "utf-8");
         if (!checkWeChatResult(tokenJson)) {
-            String msg = "AppID is: %s\r\nCode is: %s\r\nSecret is: %s\r\nResult is:%s".formatted(weChatAppId, code, secret, tokenJson);
+            String msg = "AppID is: %s\r\nResult is:%s".formatted(weChatAppId, tokenJson);
             throw new BusinessException(msg);
         }
 

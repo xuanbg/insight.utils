@@ -67,7 +67,10 @@ public final class HttpClient {
      */
     public static final int CONNECTION_REQUEST_TIMEOUT = 5 * SECONDS;
 
-    private static org.apache.http.client.HttpClient apiHttpClient = null;
+    /**
+     * 请求客户端
+     */
+    private static volatile org.apache.http.client.HttpClient apiHttpClient = null;
 
     /**
      * 创建 httpclient
@@ -353,7 +356,12 @@ public final class HttpClient {
                 throw new BusinessException(response.toString());
             }
 
-            return EntityUtils.toByteArray(response.getEntity());
+            var entity = response.getEntity();
+            if (entity == null) {
+                throw new BusinessException("响应内容为空");
+            }
+
+            return EntityUtils.toByteArray(entity);
         } catch (IOException e) {
             throw new BusinessException(e.getMessage());
         } finally {

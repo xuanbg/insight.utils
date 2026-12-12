@@ -10,14 +10,13 @@ import java.io.*;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -251,7 +250,7 @@ public class ExcelHelper {
 
         File file = new File(dir);
         if (!file.exists() && !file.isDirectory()) {
-            var s = file.mkdir();
+            throw new BusinessException("目录创建失败: " + dir);
         }
 
         var path = dir + "/" + fileName + suffix;
@@ -469,7 +468,7 @@ public class ExcelHelper {
             CellType cellType = getCellType(info.getTypeName());
             Cell cell = row.createCell(i, cellType);
 
-            Field field = type.getDeclaredField(info.getFiledName());
+            Field field = findField(type, info.getFiledName());
             field.setAccessible(true);
             Object value = field.get(item);
             if (value == null) {
@@ -582,7 +581,7 @@ public class ExcelHelper {
             // 选择单元格对应字段并初始化
             FieldInfo info = optional.get();
             String filedType = info.getTypeName();
-            Field field = type.getDeclaredField(info.getFiledName());
+            Field field = findField(type, info.getFiledName());
             field.setAccessible(true);
 
             // 读取单元格数据,给字段赋值
@@ -614,17 +613,14 @@ public class ExcelHelper {
             case STRING -> {
                 String value = cell.getStringCellValue();
                 switch (type) {
-                    case "Date", "LocalDateTime" -> {
-                        return DateTime.autoParseDateTime(value);
-                    }
-                    case "LocalDate" -> {
-                        return DateTime.autoParseDate(value);
+                    case "Date", "LocalDate", "LocalDateTime" -> {
+                        return parseDateValue(value, type);
                     }
                     case "boolean", "Boolean" -> {
                         return Boolean.valueOf(value);
                     }
                     case "String" -> {
-                        return cell.getStringCellValue();
+                        return value;
                     }
                     default -> {
                         double val;
@@ -638,31 +634,25 @@ public class ExcelHelper {
                 }
             }
             case NUMERIC -> {
-                if (type.matches("Date")) {
-                    Date date = cell.getDateCellValue();
-                    if (date == null) {
-                        return null;
-                    }
-
-                    if ("Date".equals(type)) {
-                        return date;
-                    }
-
-                    ZonedDateTime zone = date.toInstant().atZone(ZoneId.systemDefault());
-                    if ("LocalDate".equals(type)) {
-                        return zone.toLocalDate();
-                    }
-
-                    return zone.toLocalDateTime();
+                if (isDateType(type)) {
+                    return readDateCell(cell, type);
                 }
+
                 return numberFormat(cell.getNumericCellValue(), type);
             }
             case FORMULA -> {
-                return switch (type) {
-                    case "boolean", "Boolean" -> cell.getBooleanCellValue();
-                    case "Date", "LocalDate", "LocalDateTime" -> cell.getDateCellValue();
-                    case "String" -> cell.getStringCellValue();
-                    default -> numberFormat(cell.getNumericCellValue(), type);
+                var resultType = cell.getCachedFormulaResultType();
+                if (isDateType(type)) {
+                    return resultType == CellType.STRING
+                            ? parseDateValue(cell.getStringCellValue(), type)
+                            : readDateCell(cell, type);
+                }
+
+                return switch (resultType) {
+                    case BOOLEAN -> cell.getBooleanCellValue();
+                    case STRING -> cell.getStringCellValue();
+                    case NUMERIC -> numberFormat(cell.getNumericCellValue(), type);
+                    default -> null;
                 };
             }
             case BOOLEAN -> {
@@ -672,6 +662,45 @@ public class ExcelHelper {
                 return null;
             }
         }
+    }
+
+    /**
+     * 判断类型是否为日期类型
+     *
+     * @param type 类型
+     * @return 是否为日期类型
+     */
+    private static boolean isDateType(String type) {
+        return "Date".equals(type) || "LocalDate".equals(type) || "LocalDateTime".equals(type);
+    }
+
+    /**
+     * 解析日期值
+     *
+     * @param value 输入值
+     * @param type  类型
+     * @return 日期值
+     */
+    private Object parseDateValue(String value, String type) {
+        return switch (type) {
+            case "Date" -> Date.from(DateTime.autoParseDateTime(value)
+                    .atZone(ZoneId.systemDefault()).toInstant());
+            case "LocalDate" -> DateTime.autoParseDate(value);
+            default -> DateTime.autoParseDateTime(value);
+        };
+    }
+
+    private Object readDateCell(Cell cell, String type) {
+        Date date = cell.getDateCellValue();
+        if (date == null) {
+            return null;
+        }
+
+        return switch (type) {
+            case "Date" -> date;
+            case "LocalDate" -> date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+            default -> date.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime();
+        };
     }
 
     /**
@@ -701,6 +730,7 @@ public class ExcelHelper {
             case "double" -> field.setDouble(item, Double.parseDouble(val));
             case "float" -> field.setFloat(item, Float.parseFloat(val));
             case "boolean" -> field.setBoolean(item, Boolean.parseBoolean(val));
+            case "Long" -> field.set(item, Long.valueOf(val));
             case "Integer" -> field.set(item, Integer.valueOf(val));
             case "Short" -> field.set(item, Short.valueOf(val));
             case "Byte" -> field.set(item, Byte.valueOf(val));
@@ -708,9 +738,10 @@ public class ExcelHelper {
             case "Float" -> field.set(item, Float.valueOf(val));
             case "Boolean" -> field.set(item, Boolean.valueOf(val));
             case "BigDecimal" -> field.set(item, new BigDecimal(val));
-            case "Date" -> field.set(item, formatter.parse(val));
-            case "LocalDate" -> field.set(item, LocalDate.parse(val));
-            case "LocalDateTime" -> field.set(item, LocalDateTime.parse(val));
+            case "Date" -> field.set(item, Date.from(DateTime.autoParseDateTime(val)
+                    .atZone(ZoneId.systemDefault()).toInstant()));
+            case "LocalDate" -> field.set(item, DateTime.autoParseDate(val));
+            case "LocalDateTime" -> field.set(item, DateTime.autoParseDateTime(val));
             case "String" -> field.set(item, val);
             default -> field.set(item, value);
         }
@@ -728,18 +759,14 @@ public class ExcelHelper {
             return null;
         }
 
-        NumberFormat numberFormat = NumberFormat.getInstance();
-        switch (type) {
-            case "int", "Integer", "long", "Long", "short", "Short", "byte", "Byte", "boolean", "Boolean" ->
-                    numberFormat.setMaximumFractionDigits(0);
-            case "double", "Double", "float", "Float", "BigDecimal", "String" -> {
-            }
-            default -> {
-                return null;
-            }
-        }
-
-        return numberFormat.format(value).replace(",", "");
+        return switch (type) {
+            case "int", "Integer", "long", "Long", "short", "Short", "byte", "Byte" ->
+                    BigDecimal.valueOf(value).setScale(0, RoundingMode.HALF_UP).toPlainString();
+            case "boolean", "Boolean" -> String.valueOf(value != 0);
+            case "double", "Double", "float", "Float", "BigDecimal", "String" ->
+                    BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
+            default -> null;
+        };
     }
 
     /**
@@ -777,14 +804,17 @@ public class ExcelHelper {
             var info = new FieldInfo();
             info.setFiledName(field.getName());
             info.setTypeName(typeName);
-            info.setDateFormat(typeName.matches("Date|LocalDate|LocalDateTime")
-                    ? "yyyy-MM-dd HH:mm:ss" : null);
+            info.setDateFormat(switch (typeName) {
+                case "LocalDate" -> "yyyy-MM-dd";
+                case "Date", "LocalDateTime" -> "yyyy-MM-dd HH:mm:ss";
+                default -> null;
+            });
 
             // 如读取到列名自定义注解
             if (field.isAnnotationPresent(ColumnName.class)) {
                 var annotation = field.getAnnotation(ColumnName.class);
                 if (info.getDateFormat() != null) {
-                    info.setDateFormat(typeName.matches("Date|LocalDate|LocalDateTime") ? annotation.dateFormat() : null);
+                    info.setDateFormat(annotation.dateFormat());
                 }
 
                 info.setColumnName(annotation.value());

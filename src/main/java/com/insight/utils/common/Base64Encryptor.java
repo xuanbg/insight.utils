@@ -142,10 +142,10 @@ public final class Base64Encryptor {
         }
 
         try (var bos = new ByteArrayOutputStream()) {
-            var oos = new ObjectOutputStream(bos);
+            try (var oos = new ObjectOutputStream(bos)) {
+                oos.writeObject(obj);
+            }
 
-            oos.writeObject(obj);
-            oos.flush();
             return encode(bos.toByteArray());
         } catch (IOException e) {
             throw new BusinessException(e.getMessage());
@@ -167,10 +167,11 @@ public final class Base64Encryptor {
         try (var ois = new ObjectInputStream(new ByteArrayInputStream(bytes))) {
             ois.setObjectInputFilter(info -> {
                 Class<?> cls = info.serialClass();
-                return cls == null ? ObjectInputFilter.Status.UNDECIDED : cls.isArray()
-                        || cls.getName().startsWith("java.lang")
-                        || cls.getName().startsWith("java.util")
-                        || cls.getName().startsWith("com.insight")
+                if (cls == null) {
+                    return ObjectInputFilter.Status.UNDECIDED;
+                }
+
+                return isAllowed(cls)
                         ? ObjectInputFilter.Status.ALLOWED
                         : ObjectInputFilter.Status.REJECTED;
             });
@@ -178,5 +179,29 @@ public final class Base64Encryptor {
         } catch (IOException | ClassNotFoundException e) {
             throw new BusinessException(e.getMessage());
         }
+    }
+
+    /**
+     * 判断类是否允许反序列化
+     *
+     * @param cls 类
+     * @return 是否允许反序列化
+     */
+    private static boolean isAllowed(Class<?> cls) {
+        if (cls.isPrimitive()) {
+            return true;
+        }
+
+        if (cls.isArray()) {
+            return isAllowed(cls.getComponentType());
+        }
+
+        String name = cls.getName();
+        return name.startsWith("java.lang.")
+                || name.startsWith("java.util.")
+                || name.startsWith("java.time.")
+                || name.startsWith("java.math.")
+                || name.startsWith("java.sql.")
+                || name.startsWith("com.insight.");
     }
 }

@@ -103,14 +103,14 @@ public final class Json {
             return null;
         }
 
-        if (!json.stripLeading().startsWith("{")) {
-            return null;
-        }
-
         try {
             LOGGER.debug("JSON字符串是：{}", json);
             return MAPPER.readValue(json, type);
         } catch (JacksonException e) {
+            if (!json.stripLeading().startsWith("{")){
+                return null;
+            }
+
             throw new BusinessException("对象序列化失败！失败原因是：" + e.getMessage() + "  JSON字符串是：" + json);
         }
     }

@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * @author duxl
@@ -21,24 +22,33 @@ public final class Generator {
 
     static {
         String val = StringOps.get("Config:GarbleSet");
-        if (val == null || val.isEmpty()) {
+        Map<String, Object> set = null;
+        if (val != null && !val.isEmpty()) {
+            try {
+                set = Json.toMap(val);
+            } catch (Exception e) {
+                logger.warn("Config:GarbleSet 解析失败，将重新生成: {}", e.getMessage());
+            }
+        }
+
+        if (set == null || set.isEmpty()) {
             List<String> list = new ArrayList<>();
             for (int i = 0; i < 100; i++) {
                 list.add(flushLeft(i, 2));
             }
 
             Random random = new Random();
-            SET = new HashMap<>();
+            set = new HashMap<>(128);
             for (int i = 0; i < 100; i++) {
                 int index = random.nextInt(100 - i);
-                SET.put(flushLeft(i, 2), list.get(index));
+                set.put(flushLeft(i, 2), list.get(index));
                 list.remove(index);
             }
 
-            StringOps.set("Config:GarbleSet", Json.toJson(Generator.SET));
-        } else {
-            SET = Json.toMap(val);
+            StringOps.set("Config:GarbleSet", set);
         }
+
+        SET = set;
     }
 
     /**
@@ -61,9 +71,18 @@ public final class Generator {
      * @return 编码
      */
     public static String newCode(String format, String group, Boolean isEncrypt) {
+        if (format == null) {
+            return "编码格式不正确！";
+        }
+
         int index = format.indexOf("#");
         if (index < 0) {
             return "编码格式不正确！需要有流水号段，例如：#4";
+        }
+
+        char lengthChar = format.charAt(index + 1);
+        if (!Character.isDigit(lengthChar)) {
+            return "编码格式不正确！流水号位必须为数字";
         }
 
         String length = format.substring(index + 1, index + 2);
@@ -83,40 +102,48 @@ public final class Generator {
         }
 
         // 获取流水号,如流水号不存在,则生成流水号(加密方式初始为随机数,非加密方式初始为1)
-        int no;
-        String key = "CodeGroup:" + group;
-        String val = StringOps.get(key);
-        if (val == null || val.isEmpty()) {
-            if (isEncrypt) {
-                int max = (int) Math.pow(10, len);
-                Random random = new Random();
-                no = random.nextInt(max);
+        try {
+            int no;
+            String key = "CodeGroup:" + group;
+            String val = StringOps.get(key);
+            if (val == null || val.isEmpty()) {
+                if (Boolean.TRUE.equals(isEncrypt)) {
+                    int max = (int) Math.pow(10, len);
+                    no = ThreadLocalRandom.current().nextInt(max);
+                } else {
+                    no = 1;
+                }
             } else {
-                no = 1;
+                try {
+                    no = Integer.parseInt(val) + 1;
+                } catch (NumberFormatException e) {
+                    logger.warn("流水号值非法，重新从1开始: {}", val);
+                    no = 1;
+                }
             }
-        } else {
-            no = (Integer.parseInt(val) + 1);
+
+            StringOps.set(key, no);
+
+            String code = flushLeft(no, len);
+            int l = code.length();
+            if (l > len) {
+                code = code.substring(l - len);
+            }
+
+            if (Boolean.TRUE.equals(isEncrypt)) {
+                for (int i = 1; i < len; i++) {
+                    code = garble(code);
+                }
+            }
+
+            return format.replace("#" + len, code);
+        } finally {
+            try {
+                LOCK.releaseLock(param);
+            } catch (Exception e) {
+                logger.error("释放锁失败: {}", e.getMessage());
+            }
         }
-
-        // 更新流水号并释放锁
-        StringOps.set(key, String.valueOf(no));
-        LOCK.releaseLock(param);
-
-        // 格式化流水号
-        String code = flushLeft(no, len);
-        int l = code.length();
-        if (l > len) {
-            code = code.substring(l - len, l);
-        }
-
-        // 如需加密流水号,进行位数减一次迭代加密流水号
-        int i = len - 1;
-        while (isEncrypt && i > 0) {
-            i = i - 1;
-            code = garble(code);
-        }
-
-        return format.replace("#" + len, code);
     }
 
     /**

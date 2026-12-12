@@ -48,14 +48,7 @@ public final class StringOps extends KeyOps {
      * @param value 值
      */
     public static void set(String key, Object value) {
-        var json = Json.toJson(value);
-
-        long expire = getExpire(key);
-        if (expire < 0) {
-            REDIS.opsForValue().set(key, json);
-        } else if (expire > 0) {
-            REDIS.opsForValue().set(key, json, expire, TimeUnit.SECONDS);
-        }
+        set(key, value, null);
     }
 
     /**
@@ -79,7 +72,11 @@ public final class StringOps extends KeyOps {
      */
     public static void set(String key, Object value, Long time, TimeUnit unit) {
         var json = Json.toJson(value);
-        REDIS.opsForValue().set(key, json, time, unit);
+        if (time == null || time <= 0) {
+            REDIS.opsForValue().set(key, json);
+        } else {
+            REDIS.opsForValue().set(key, json, time, unit);
+        }
     }
 
     /**
@@ -90,10 +87,7 @@ public final class StringOps extends KeyOps {
      * @return 是否保存
      */
     public static Boolean setIfAbsent(String key, Object value) {
-        var json = Json.toJson(value);
-
-        var absent = REDIS.opsForValue().setIfAbsent(key, json);
-        return absent != null && absent;
+        return setIfAbsent(key, value, null);
     }
 
     /**
@@ -119,6 +113,10 @@ public final class StringOps extends KeyOps {
      */
     public static Boolean setIfAbsent(String key, Object value, Integer timeout, TimeUnit unit) {
         var json = Json.toJson(value);
+        if (timeout == null || timeout <= 0) {
+            var absent = REDIS.opsForValue().setIfAbsent(key, json);
+            return absent != null && absent;
+        }
 
         var absent = REDIS.opsForValue().setIfAbsent(key, json, timeout, unit);
         return absent != null && absent;
@@ -132,10 +130,7 @@ public final class StringOps extends KeyOps {
      * @return 是否保存
      */
     public static Boolean setIfPresent(String key, Object value) {
-        var json = Json.toJson(value);
-
-        var absent = REDIS.opsForValue().setIfPresent(key, json);
-        return absent != null && absent;
+        return setIfPresent(key, value, null);
     }
 
     /**
@@ -161,6 +156,10 @@ public final class StringOps extends KeyOps {
      */
     public static Boolean setIfPresent(String key, Object value, Integer timeout, TimeUnit unit) {
         var json = Json.toJson(value);
+        if (timeout == null || timeout <= 0) {
+            var present = REDIS.opsForValue().setIfPresent(key, json);
+            return present != null && present;
+        }
 
         var absent = REDIS.opsForValue().setIfPresent(key, json, timeout, unit);
         return absent != null && absent;
