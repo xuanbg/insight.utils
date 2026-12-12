@@ -4,7 +4,6 @@ import com.insight.utils.Util;
 import com.insight.utils.pojo.problem.Group;
 import com.insight.utils.pojo.problem.Problem;
 import com.xkw.xop.qbmsdk.QuestionParser;
-import com.xkw.xop.qbmsdk.Setting;
 import com.xkw.xop.qbmsdk.model.answer.An;
 import com.xkw.xop.qbmsdk.model.answer.AnSq;
 import com.xkw.xop.qbmsdk.model.explanation.ExplanationSeg;
@@ -73,7 +72,7 @@ public class GroupDto extends Group {
         level = 5 - difficulty.multiply(new BigDecimal(4)).setScale(0, RoundingMode.HALF_UP).intValue();
 
         setXkwId(question.getId());
-        var parser = new QuestionParser(new Setting());
+        var parser = new QuestionParser();
         var data = parser.splitQuestion(question.getStem(), question.getAnswer(), question.getExplanation());
         var stems = data.getStem();
         if (stems.getType().equals("复合题")) {
