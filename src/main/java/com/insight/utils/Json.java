@@ -256,8 +256,16 @@ public final class Json {
 
         try {
             LOGGER.debug("JSON字符串是：{}", json);
-            return MAPPER.readValue(json, new TypeReference<TreeMap<String, String>>() {
+            var map = MAPPER.readValue(json, new TypeReference<TreeMap<String, Object>>() {
             });
+            var result = new TreeMap<String, String>();
+            map.forEach((k, v) -> {
+                if (k != null && v != null) {
+                    result.put(k, v instanceof String s ? s : toJson(v));
+                }
+            });
+
+            return result;
         } catch (JacksonException e) {
             throw new BusinessException("对象序列化失败！失败原因是：" + e.getMessage() + "  JSON字符串是：" + json);
         }

@@ -416,6 +416,11 @@ public class ExcelHelper {
             return;
         }
 
+        var first = list.stream().filter(Objects::nonNull).findFirst().orElse(null);
+        if (first == null) {
+            return;
+        }
+
         // 创建Sheet并生成标题行
         var type = list.get(0).getClass();
         var sheet = createTitel(sheetName, type);
