@@ -99,11 +99,8 @@
 | `com.insight.utils.pojo.app` | `AppBase`、`FuncInfo`、`ModuleInfo`、`ParameterDto` | 应用/功能/模块 |
 | `com.insight.utils.pojo.file` | `File`、`FileDto`、`FileVo`、`Folder` | 文件相关 |
 | `com.insight.utils.pojo.message` | `InsightMessage`、`Log`、`Schedule`、`SmsCode` | 消息/日志/短信 |
-| `com.insight.utils.pojo.paper` / `problem` / `prepare` | 试卷、题目、备课相关 POJO | 业务模型 |
 | `com.insight.utils.pojo.user` | `User`、`UserBase`、`UserDto`、`ContactInfo`、`MemberDto` | 用户模型 |
-| `com.insight.utils.pojo.basedata` | `Chapter`、`Content`、`Education`、`Subject`、`Textbook`、`Version`、`AttachFile` | 基础数据 |
 | `com.insight.utils.pojo.wechat` | `WechatToken`、`WechatUser` | 微信返回模型 |
-| `com.insight.utils.xkw` | 试卷/题目/视频等对接模型 | 外部题库对接 |
 
 ---
 
