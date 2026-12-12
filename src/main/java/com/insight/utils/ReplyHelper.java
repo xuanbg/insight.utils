@@ -12,62 +12,6 @@ import java.util.ArrayList;
 public final class ReplyHelper {
 
     /**
-     * 账号不存在
-     */
-    private static final Reply ACCOUNT_EXIST_REPLY = new Reply();
-
-    /**
-     * 非法账号
-     */
-    private static final Reply INVALID_ACCOUNT_REPLY = new Reply();
-
-    /**
-     * 非法Code
-     */
-    private static final Reply INVALID_CODE_REPLY = new Reply();
-
-    /**
-     * 非法邮箱
-     */
-    private static final Reply INVALID_EMAIL_REPLY = new Reply();
-
-    /**
-     * 非法手机号
-     */
-    private static final Reply INVALID_PHONE_REPLY = new Reply();
-
-    /**
-     * 服务器错误
-     */
-    private static final Reply ERROR_REPLY = new Reply();
-
-    static {
-        //invalid account
-        INVALID_ACCOUNT_REPLY.setCode(411);
-        INVALID_ACCOUNT_REPLY.setMessage("非法的账户名");
-
-        //account exist
-        ACCOUNT_EXIST_REPLY.setCode(412);
-        ACCOUNT_EXIST_REPLY.setMessage("用户已存在");
-
-        //invalid code
-        INVALID_CODE_REPLY.setCode(423);
-        INVALID_CODE_REPLY.setMessage("验证码错误");
-
-        //invalid phone
-        INVALID_PHONE_REPLY.setCode(431);
-        INVALID_PHONE_REPLY.setMessage("手机格式不正确");
-
-        //invalid email
-        INVALID_EMAIL_REPLY.setCode(432);
-        INVALID_EMAIL_REPLY.setMessage("邮箱格式不正确");
-
-        //error
-        ERROR_REPLY.setCode(500);
-        ERROR_REPLY.setMessage("服务器繁忙");
-    }
-
-    /**
      * 请求成功
      *
      * @return Reply
@@ -279,7 +223,7 @@ public final class ReplyHelper {
      * @return Reply
      */
     public static Reply accountExist() {
-        return ACCOUNT_EXIST_REPLY;
+        return fail(412, "用户已存在");
     }
 
     /**
@@ -288,7 +232,7 @@ public final class ReplyHelper {
      * @return Reply
      */
     public static Reply invalidAccount() {
-        return INVALID_ACCOUNT_REPLY;
+        return fail(411, "非法的账户名");
     }
 
     /**
@@ -324,7 +268,7 @@ public final class ReplyHelper {
      * @return Reply
      */
     public static Reply invalidCode() {
-        return INVALID_CODE_REPLY;
+        return fail(423, "验证码错误");
     }
 
     /**
@@ -360,7 +304,7 @@ public final class ReplyHelper {
      * @return Reply
      */
     public static Reply invalidPhone() {
-        return INVALID_PHONE_REPLY;
+        return fail(431, "手机格式不正确");
     }
 
     /**
@@ -369,7 +313,7 @@ public final class ReplyHelper {
      * @return Reply
      */
     public static Reply invalidEmail() {
-        return INVALID_EMAIL_REPLY;
+        return fail(432, "邮箱格式不正确");
     }
 
     /**
@@ -379,8 +323,7 @@ public final class ReplyHelper {
      * @return Reply
      */
     public static Reply error(String requestId) {
-        ERROR_REPLY.setOption(requestId);
-        return ERROR_REPLY;
+        return error(requestId, "服务器繁忙");
     }
 
     /**
@@ -391,9 +334,11 @@ public final class ReplyHelper {
      * @return Reply
      */
     public static Reply error(String requestId, String message) {
-        ERROR_REPLY.setMessage(message);
-        ERROR_REPLY.setOption(requestId);
+        var reply = new Reply();
 
-        return ERROR_REPLY;
+        reply.setCode(500);
+        reply.setMessage(message);
+        reply.setOption(requestId);
+        return reply;
     }
 }

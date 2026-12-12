@@ -26,36 +26,37 @@ public class LockHandler {
     /**
      * 默认100ms尝试一次
      */
-    private final static long LOCK_TRY_INTERVAL = 300L;
+    private final static int LOCK_TRY_INTERVAL = 300;
     /**
      * 默认尝试3s
      */
-    private final static long LOCK_TRY_TIMEOUT = 3 * 1000L;
+    private final static int LOCK_TRY_TIMEOUT = 3 * 1000;
 
     /**
      * 操作redis获取全局锁
      *
-     * @param param           锁的名称
-     * @param timeout         超时时间(秒)
-     * @param tryInterval     多少ms尝试一次
-     * @param paramExpireTime 过期时间(秒)
+     * @param param       锁的名称
+     * @param timeout     超时时间(秒)
+     * @param tryInterval 多少ms尝试一次
+     * @param expire      过期时间(秒)
      * @return true 获取成功，false获取失败
      */
-    public boolean getLock(LockParam param, long timeout, long tryInterval, int paramExpireTime) {
-        String key = "Lock:" + param.getKey();
-        String value = param.getValue();
-        try {
-            if (value == null || value.isEmpty()) {
-                return false;
-            }
+    public boolean getLock(LockParam param, int timeout, int tryInterval, int expire) {
+        var key = "Lock:" + param.getKey();
+        var value = param.getValue();
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
 
-            long startTime = System.currentTimeMillis();
+        var deadline = System.currentTimeMillis() + timeout;
+        try {
             while (true) {
-                if (StringOps.setIfAbsent(key, param.getValue(), paramExpireTime, TimeUnit.MILLISECONDS)) {
+                var ok = REDIS.opsForValue().setIfAbsent(key, value, expire, TimeUnit.MILLISECONDS);
+                if (ok != null && ok) {
                     return true;
                 }
 
-                if (System.currentTimeMillis() - startTime > timeout * 1000) {
+                if (System.currentTimeMillis() >= deadline) {
                     return false;
                 }
 
@@ -84,7 +85,7 @@ public class LockHandler {
      * @param timeout 获取超时时间 单位ms
      * @return true 获取成功，false获取失败
      */
-    public boolean tryLock(LockParam param, long timeout) {
+    public boolean tryLock(LockParam param, int timeout) {
         return getLock(param, timeout, LOCK_TRY_INTERVAL, LOCK_EXPIRE);
     }
 
@@ -96,7 +97,7 @@ public class LockHandler {
      * @param tryInterval 多少毫秒尝试获取一次
      * @return true 获取成功，false获取失败
      */
-    public boolean tryLock(LockParam param, long timeout, long tryInterval) {
+    public boolean tryLock(LockParam param, int timeout, int tryInterval) {
         return getLock(param, timeout, tryInterval, LOCK_EXPIRE);
     }
 
@@ -109,7 +110,7 @@ public class LockHandler {
      * @param paramExpireTime 锁的过期
      * @return true 获取成功，false获取失败
      */
-    public boolean tryLock(LockParam param, long timeout, long tryInterval, int paramExpireTime) {
+    public boolean tryLock(LockParam param, int timeout, int tryInterval, int paramExpireTime) {
         return getLock(param, timeout, tryInterval, paramExpireTime);
     }
 

@@ -65,7 +65,11 @@ public class KeyOps {
      */
     public static void changeExpire(String key, long time) {
         var expire = getExpire(key);
-        if (expire + time == 0) {
+        if (expire < 0) {
+            return;
+        }
+
+        if (expire + time <= 0) {
             delete(key);
         } else {
             setExpire(key, expire + time, TimeUnit.SECONDS);

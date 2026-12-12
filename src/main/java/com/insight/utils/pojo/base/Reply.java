@@ -39,7 +39,7 @@ public final class Reply extends BaseXo {
     }
 
     public Boolean getSuccess() {
-        return code >= 200 && code < 300;
+        return code != null && code >= 200 && code < 300;
     }
 
     public Integer getCode() {

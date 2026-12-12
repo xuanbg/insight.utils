@@ -243,7 +243,7 @@ public final class Util {
      * @return 随机字符串
      */
     public static String randomString(Integer length) {
-        if (length < 1 || length > 8) {
+        if (length == null || length < 1 || length > 8) {
             throw new IllegalArgumentException("length 必须在 1-8 之间");
         }
 
@@ -526,7 +526,7 @@ public final class Util {
             return null;
         }
 
-        if (n <= 0) {
+        if (n == null || n <= 0) {
             throw new IllegalArgumentException("n 必须大于 0");
         }
 
@@ -570,6 +570,14 @@ public final class Util {
      * @return 集合是否不同
      */
     public static <T> boolean equalIgnoreOrder(List<T> list1, List<T> list2) {
+        if (list1 == list2) {
+            return true;
+        }
+
+        if (list1 == null || list2 == null || list1.size() != list2.size()) {
+            return false;
+        }
+
         Map<T, Long> counts = new HashMap<>();
         list1.forEach(e -> counts.merge(e, 1L, Long::sum));
         list2.forEach(e -> counts.merge(e, -1L, Long::sum));

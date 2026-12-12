@@ -8,6 +8,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.io.*;
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -219,7 +220,7 @@ public class ExcelHelper {
 
         // 读取关键列到集合并取标题集合的差集
         List<String> list = new ArrayList<>();
-        Arrays.asList(type.getDeclaredFields()).forEach(i -> {
+        getAllFields(type).forEach(i -> {
             if (i.isAnnotationPresent(ColumnName.class)) {
                 Policy policy = i.getAnnotation(ColumnName.class).polic();
                 if (policy.equals(Required)) {
@@ -529,7 +530,7 @@ public class ExcelHelper {
      */
     private <T> List<T> toList(Sheet sheet, Class<T> type) throws Exception {
         if (sheet == null || type == null) {
-            return null;
+            return List.of();
         }
 
         // 初始化字段信息字典和标题字典
@@ -613,8 +614,11 @@ public class ExcelHelper {
             case STRING -> {
                 String value = cell.getStringCellValue();
                 switch (type) {
-                    case "Date" -> {
+                    case "Date", "LocalDateTime" -> {
                         return DateTime.autoParseDateTime(value);
+                    }
+                    case "LocalDate" -> {
+                        return DateTime.autoParseDate(value);
                     }
                     case "boolean", "Boolean" -> {
                         return Boolean.valueOf(value);
@@ -683,7 +687,12 @@ public class ExcelHelper {
             return;
         }
 
-        String val = value.toString().trim();
+        if (field.getType().isInstance(value)) {
+            field.set(item, value);
+            return;
+        }
+
+        var val = value.toString().trim();
         switch (field.getType().getSimpleName()) {
             case "long" -> field.setLong(item, Long.parseLong(val));
             case "int" -> field.setInt(item, Integer.parseInt(val));
@@ -698,7 +707,7 @@ public class ExcelHelper {
             case "Double" -> field.set(item, Double.valueOf(val));
             case "Float" -> field.set(item, Float.valueOf(val));
             case "Boolean" -> field.set(item, Boolean.valueOf(val));
-            case "BigDecimal" -> field.set(item, BigDecimal.valueOf(Double.parseDouble(val)));
+            case "BigDecimal" -> field.set(item, new BigDecimal(val));
             case "Date" -> field.set(item, formatter.parse(val));
             case "LocalDate" -> field.set(item, LocalDate.parse(val));
             case "LocalDateTime" -> field.set(item, LocalDateTime.parse(val));
@@ -740,14 +749,15 @@ public class ExcelHelper {
      */
     private void initTitel(Sheet sheet) {
         title = new ArrayList<>();
-        Row row = sheet.getRow(0);
+        var row = sheet.getRow(0);
         if (row == null) {
             return;
         }
 
+        var formatter = new DataFormatter();
         for (int i = 0; i < row.getLastCellNum(); i++) {
-            Cell cell = row.getCell(i);
-            title.add(cell == null ? "" : cell.getStringCellValue());
+            var cell = row.getCell(i);
+            title.add(cell == null ? "" : formatter.formatCellValue(cell));
         }
     }
 
@@ -758,18 +768,26 @@ public class ExcelHelper {
      */
     private void initFieldsInfo(Class<?> type) {
         fieldInfos = new ArrayList<>();
-        Field[] fields = type.getDeclaredFields();
-        for (Field i : fields) {
-            String typeName = i.getType().getSimpleName();
-            FieldInfo info = new FieldInfo();
-            info.setFiledName(i.getName());
+        for (var field : getAllFields(type)) {
+            if (field.isSynthetic() || Modifier.isStatic(field.getModifiers())) {
+                continue;
+            }
+
+            var typeName = field.getType().getSimpleName();
+            var info = new FieldInfo();
+            info.setFiledName(field.getName());
             info.setTypeName(typeName);
+            info.setDateFormat(typeName.matches("Date|LocalDate|LocalDateTime")
+                    ? "yyyy-MM-dd HH:mm:ss" : null);
 
             // 如读取到列名自定义注解
-            if (i.isAnnotationPresent(ColumnName.class)) {
-                ColumnName annotation = i.getAnnotation(ColumnName.class);
+            if (field.isAnnotationPresent(ColumnName.class)) {
+                var annotation = field.getAnnotation(ColumnName.class);
+                if (info.getDateFormat() != null) {
+                    info.setDateFormat(typeName.matches("Date|LocalDate|LocalDateTime") ? annotation.dateFormat() : null);
+                }
+
                 info.setColumnName(annotation.value());
-                info.setDateFormat(typeName.matches("Date|LocalDate|LocalDateTime") ? annotation.dateFormat() : null);
                 info.setColumnPolicy(annotation.polic());
             }
 
@@ -777,5 +795,39 @@ public class ExcelHelper {
         }
 
         exportFields = fieldInfos.stream().filter(i -> !Ignorable.equals(i.getColumnPolicy())).collect(Collectors.toList());
+    }
+
+    /**
+     * 获取所有字段
+     *
+     * @param type 类型
+     * @return 字段集合
+     */
+    private static List<Field> getAllFields(Class<?> type) {
+        List<Field> fields = new ArrayList<>();
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            Collections.addAll(fields, c.getDeclaredFields());
+        }
+
+        return fields;
+    }
+
+    /**
+     * 查找字段
+     *
+     * @param type 类型
+     * @param name 字段名
+     * @return 字段
+     * @throws NoSuchFieldException 如果未找到字段
+     */
+    private static Field findField(Class<?> type, String name) throws NoSuchFieldException {
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            try {
+                return c.getDeclaredField(name);
+            } catch (NoSuchFieldException ignored) {
+                // 继续向父类查找
+            }
+        }
+        throw new NoSuchFieldException(name);
     }
 }

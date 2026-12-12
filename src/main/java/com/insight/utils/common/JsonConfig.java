@@ -37,6 +37,7 @@ public class JsonConfig {
     public SimpleModule localDateTimeModule() {
         var simpleModule = new SimpleModule();
         simpleModule.addSerializer(Long.class, ToStringSerializer.instance);
+        simpleModule.addSerializer(Long.TYPE, ToStringSerializer.instance);
         simpleModule.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer(DateTime.DATETIME_FORMATTER));
         simpleModule.addSerializer(LocalDate.class, new LocalDateSerializer(DateTime.DATE_FORMATTER));
         simpleModule.addSerializer(LocalTime.class, new LocalTimeSerializer(DateTime.TIME_FORMATTER));
