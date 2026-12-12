@@ -299,13 +299,14 @@ public class ExcelHelper {
      * @return 文件路径
      */
     public ByteArrayOutputStream exportStream() throws IOException {
-        var stream = new ByteArrayOutputStream();
-        if (workbook != null) {
-            workbook.write(stream);
-            stream.close();
-        }
+        try (var stream = new ByteArrayOutputStream()) {
+            if (workbook != null) {
+                workbook.write(stream);
+                stream.close();
+            }
 
-        return stream;
+            return stream;
+        }
     }
 
     /**
