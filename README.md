@@ -69,7 +69,7 @@
 <dependency>
     <groupId>com.insight</groupId>
     <artifactId>utils</artifactId>
-    <version>4.4.0</version>
+    <version>5.0.0</version>
 </dependency>
 ```
 
