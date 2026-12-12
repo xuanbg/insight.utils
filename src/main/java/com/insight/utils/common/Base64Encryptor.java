@@ -3,7 +3,7 @@ package com.insight.utils.common;
 import com.insight.utils.pojo.base.BusinessException;
 
 import java.io.*;
-import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 /**
@@ -13,9 +13,6 @@ import java.util.Base64;
  */
 public final class Base64Encryptor {
 
-    private Base64Encryptor() {
-    }
-
     /**
      * base64编码
      *
@@ -23,11 +20,11 @@ public final class Base64Encryptor {
      * @return 编码后的字符串
      */
     public static String encode(String str) {
-        if (str == null || str.isEmpty()){
+        if (str == null || str.isEmpty()) {
             return null;
         }
 
-        return Base64.getEncoder().encodeToString(str.getBytes(Charset.defaultCharset()));
+        return Base64.getEncoder().encodeToString(str.getBytes(StandardCharsets.UTF_8));
     }
 
     /**
@@ -37,7 +34,7 @@ public final class Base64Encryptor {
      * @return base64码
      */
     public static String encode(byte[] bytes) {
-        if (bytes == null || bytes.length == 0){
+        if (bytes == null || bytes.length == 0) {
             return null;
         }
 
@@ -51,12 +48,12 @@ public final class Base64Encryptor {
      * @return 字符串
      */
     public static String decodeToString(String base64Str) {
-        if (base64Str == null || base64Str.isEmpty()){
+        if (base64Str == null || base64Str.isEmpty()) {
             return null;
         }
 
         byte[] asBytes = Base64.getDecoder().decode(base64Str);
-        return new String(asBytes, Charset.defaultCharset());
+        return new String(asBytes, StandardCharsets.UTF_8);
     }
 
     /**
@@ -66,7 +63,7 @@ public final class Base64Encryptor {
      * @return bytearray
      */
     public static byte[] decode(String base64Encoded) {
-        if (base64Encoded == null || base64Encoded.isEmpty()){
+        if (base64Encoded == null || base64Encoded.isEmpty()) {
             return null;
         }
 
@@ -80,11 +77,11 @@ public final class Base64Encryptor {
      * @return url encoded
      */
     public static String encodeUrl(String url) {
-        if (url == null || url.isEmpty()){
+        if (url == null || url.isEmpty()) {
             return null;
         }
 
-        return Base64.getUrlEncoder().encodeToString(url.getBytes(Charset.defaultCharset()));
+        return Base64.getUrlEncoder().encodeToString(url.getBytes(StandardCharsets.UTF_8));
     }
 
     /**
@@ -94,13 +91,13 @@ public final class Base64Encryptor {
      * @return url
      */
     public static String decodeUrl(String urlDecoded) {
-        if (urlDecoded == null || urlDecoded.isEmpty()){
+        if (urlDecoded == null || urlDecoded.isEmpty()) {
             return null;
         }
 
         byte[] asBytes = Base64.getUrlDecoder().decode(urlDecoded);
 
-        return new String(asBytes, Charset.defaultCharset());
+        return new String(asBytes, StandardCharsets.UTF_8);
     }
 
     /**
@@ -110,11 +107,11 @@ public final class Base64Encryptor {
      * @return mime encoded
      */
     public static String encodeMime(String mime) {
-        if (mime == null || mime.isEmpty()){
+        if (mime == null || mime.isEmpty()) {
             return null;
         }
 
-        return Base64.getMimeEncoder().encodeToString(mime.getBytes(Charset.defaultCharset()));
+        return Base64.getMimeEncoder().encodeToString(mime.getBytes(StandardCharsets.UTF_8));
     }
 
     /**
@@ -124,13 +121,13 @@ public final class Base64Encryptor {
      * @return mime
      */
     public static String decodeMime(String mimeEncoded) {
-        if (mimeEncoded == null || mimeEncoded.isEmpty()){
+        if (mimeEncoded == null || mimeEncoded.isEmpty()) {
             return null;
         }
 
         byte[] asBytes = Base64.getMimeDecoder().decode(mimeEncoded);
 
-        return new String(asBytes, Charset.defaultCharset());
+        return new String(asBytes, StandardCharsets.UTF_8);
     }
 
     /**
@@ -140,20 +137,16 @@ public final class Base64Encryptor {
      * @return base64码
      */
     public static String encode(Object obj) {
-        if (obj == null){
+        if (obj == null) {
             return null;
         }
 
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        try {
-            ObjectOutputStream oos = new ObjectOutputStream(bos);
+        try (var bos = new ByteArrayOutputStream()) {
+            var oos = new ObjectOutputStream(bos);
+
             oos.writeObject(obj);
             oos.flush();
-            byte[] bytes = bos.toByteArray();
-            oos.close();
-            bos.close();
-
-            return encode(bytes);
+            return encode(bos.toByteArray());
         } catch (IOException e) {
             throw new BusinessException(e.getMessage());
         }
@@ -166,14 +159,22 @@ public final class Base64Encryptor {
      * @return bean
      */
     public static Object decodeToObject(String str) {
-        try {
-            ByteArrayInputStream bis = new ByteArrayInputStream(decode(str));
-            ObjectInputStream ois = new ObjectInputStream(bis);
-            Object obj = ois.readObject();
-            ois.close();
-            bis.close();
+        byte[] bytes = decode(str);
+        if (bytes == null) {
+            return null;
+        }
 
-            return obj;
+        try (var ois = new ObjectInputStream(new ByteArrayInputStream(bytes))) {
+            ois.setObjectInputFilter(info -> {
+                Class<?> cls = info.serialClass();
+                return cls == null ? ObjectInputFilter.Status.UNDECIDED : cls.isArray()
+                        || cls.getName().startsWith("java.lang")
+                        || cls.getName().startsWith("java.util")
+                        || cls.getName().startsWith("com.insight")
+                        ? ObjectInputFilter.Status.ALLOWED
+                        : ObjectInputFilter.Status.REJECTED;
+            });
+            return ois.readObject();
         } catch (IOException | ClassNotFoundException e) {
             throw new BusinessException(e.getMessage());
         }

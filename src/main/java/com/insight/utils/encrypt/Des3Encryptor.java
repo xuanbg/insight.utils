@@ -31,8 +31,12 @@ public final class Des3Encryptor {
      * @param key 密钥键
      */
     public Des3Encryptor(byte[] key) {
+        if (key == null || key.length != 24) {
+            throw new BusinessException("3DES 密钥必须为 24 字节");
+        }
+
         try {
-            secretKey = new SecretKeySpec(key, "DES");
+            secretKey = new SecretKeySpec(key, "DESede");
         } catch (Exception ex) {
             throw new BusinessException(ex.getMessage());
         }
@@ -45,8 +49,7 @@ public final class Des3Encryptor {
      * @return 字节数组
      */
     public byte[] encrypt(String str) {
-        var bytes = str.getBytes(StandardCharsets.UTF_8);
-        return encrypt("DES/ECB/PKCS5Padding", bytes);
+        return encrypt("DESede/ECB/PKCS5Padding", str.getBytes(StandardCharsets.UTF_8));
     }
 
     /**
@@ -74,7 +77,7 @@ public final class Des3Encryptor {
      * @return 明文字符串
      */
     public String decrypt(byte[] bytes) {
-        return decrypt("DES/ECB/NoPadding", bytes);
+        return decrypt("DESede/ECB/PKCS5Padding", bytes);
     }
 
     /**
@@ -84,8 +87,7 @@ public final class Des3Encryptor {
      * @return 明文字符串
      */
     public String decrypt(String str) {
-        var bytes = Base64.decodeBase64(str);
-        return decrypt("DES/ECB/NoPadding", bytes);
+        return decrypt("DESede/ECB/PKCS5Padding", Base64.decodeBase64(str));
     }
 
     /**

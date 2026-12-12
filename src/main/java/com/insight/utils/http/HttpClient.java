@@ -75,11 +75,18 @@ public final class HttpClient {
      * @return 请求结果
      */
     public static org.apache.http.client.HttpClient getHttpClient() {
-        if (apiHttpClient == null) {
-            apiHttpClient = createDefaultHttpClient(createDefaultHttpClientConfig());
+        var local = apiHttpClient;
+        if (local == null) {
+            synchronized (HttpClient.class) {
+                local = apiHttpClient;
+                if (local == null) {
+                    local = createDefaultHttpClient(createDefaultHttpClientConfig());
+                    apiHttpClient = local;
+                }
+            }
         }
 
-        return apiHttpClient;
+        return local;
     }
 
     /**
@@ -121,7 +128,7 @@ public final class HttpClient {
         try {
             response = getHttpClient().execute(request);
             var resEntity = response.getEntity();
-            result = EntityUtils.toString(resEntity, resultEncode);
+            result = resEntity == null ? "" : EntityUtils.toString(resEntity, resultEncode);
 
             return result;
         } catch (Exception e) {
@@ -338,16 +345,19 @@ public final class HttpClient {
      * @return byte数组
      */
     public static byte[] getByteFromUrl(String url) {
+        var get = new HttpGet(url);
+        HttpResponse response = null;
         try {
-            var get = new HttpGet(url);
-            var res = getHttpClient().execute(get);
-            if (res.getStatusLine().getStatusCode() != HttpStatus.SC_OK) {
-                throw new BusinessException(res.toString());
+            response = getHttpClient().execute(get);
+            if (response.getStatusLine().getStatusCode() != HttpStatus.SC_OK) {
+                throw new BusinessException(response.toString());
             }
 
-            return EntityUtils.toByteArray(res.getEntity());
+            return EntityUtils.toByteArray(response.getEntity());
         } catch (IOException e) {
             throw new BusinessException(e.getMessage());
+        } finally {
+            HttpClientUtils.closeQuietly(response);
         }
     }
 

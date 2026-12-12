@@ -150,7 +150,7 @@ public final class HttpUtil {
      */
     public static <T> T post(String url, Object body, Map<String, String> headers, String encoding, Class<T> type) {
         HttpPost request = new HttpPost(url);
-        String contentType = headers.get("Content-Type");
+        String contentType = headers == null ? null : headers.get("Content-Type");
         if (body != null) {
             if (contentType == null || contentType.isEmpty() || contentType.contains("json")) {
                 String val = Json.toJson(body);
@@ -336,17 +336,13 @@ public final class HttpUtil {
             headers.forEach(request::setHeader);
         }
 
-        try {
-            CloseableHttpResponse response = HTTPCLIENT.execute(request);
+        try (CloseableHttpResponse response = HTTPCLIENT.execute(request)) {
             if (response == null) {
                 throw new BusinessException("请求未响应");
             }
 
             HttpEntity entity = response.getEntity();
-            String result = EntityUtils.toString(entity, encoding);
-            response.close();
-
-            return result;
+            return entity == null ? "" : EntityUtils.toString(entity, encoding);
         } catch (IOException ex) {
             throw new BusinessException(ex.getMessage());
         }

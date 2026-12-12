@@ -6,6 +6,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * @author 宣炳刚
@@ -13,7 +14,8 @@ import java.util.List;
  * @remark 分页类
  */
 public class Search extends BaseXo {
-
+    private static final Pattern ORDER_BY_PATTERN = Pattern
+            .compile("(?i)^[a-z0-9_.]+(\\s+(asc|desc))?(\\s*,\\s*[a-z0-9_.]+(\\s+(asc|desc))?)*$");
     /**
      * 主键
      */
@@ -352,12 +354,14 @@ public class Search extends BaseXo {
     }
 
     public String getOrderBy() {
-        if (orderBy == null || !orderBy.matches("^[0-9a-zA-Z_,.`' ]*$")) {
+        if (orderBy == null || !ORDER_BY_PATTERN.matcher(orderBy.trim()).matches()) {
             return "id desc";
-        } else {
-            orderBy = orderBy.replace("DESC", "desc").replace("ASC", "asc");
-            return Util.camelToUnderScore(orderBy);
         }
+
+        var value = orderBy.trim()
+                .replaceAll("(?i)\\bdesc\\b", "desc")
+                .replaceAll("(?i)\\basc\\b", "asc");
+        return Util.camelToUnderScore(value);
     }
 
     public void setOrderBy(String orderBy) {

@@ -101,7 +101,11 @@ public class SmsCode extends BaseXo {
     }
 
     public Integer getLenght() {
-        return lenght == null ? 6 : lenght;
+        if (lenght == null) {
+            return 6;
+        }
+
+        return Math.max(4, Math.min(6, lenght));
     }
 
     public void setLenght(Integer lenght) {

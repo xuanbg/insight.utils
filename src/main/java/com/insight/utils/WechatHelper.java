@@ -5,6 +5,9 @@ import com.insight.utils.pojo.base.BusinessException;
 import com.insight.utils.pojo.wechat.WechatToken;
 import com.insight.utils.pojo.wechat.WechatUser;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 
 /**
  * @author luwenbao
@@ -25,7 +28,7 @@ public final class WechatHelper {
      */
     public static WechatUser getUserInfo(String code, String weChatAppId, String secret) {
         String url = buildGetTokenUrl(code, weChatAppId, secret);
-        String tokenJson = HttpClient.get(url,null,"utf-8");
+        String tokenJson = HttpClient.get(url, null, "utf-8");
         if (!checkWeChatResult(tokenJson)) {
             String msg = "AppID is: %s\r\nCode is: %s\r\nSecret is: %s\r\nResult is:%s".formatted(weChatAppId, code, secret, tokenJson);
             throw new BusinessException(msg);
@@ -37,9 +40,9 @@ public final class WechatHelper {
         }
 
         url = buildGetUserInfoUrl(token.getOpenid(), token.getAccess_token());
-        String resultJson = HttpClient.get(url,null,"utf-8");
+        String resultJson = HttpClient.get(url, null, "utf-8");
         if (!checkWeChatResult(resultJson)) {
-            String msg = "AppID is: %s\r\nToken is: %s\r\nResult is:%s".formatted(weChatAppId, token.getAccess_token(), resultJson);
+            String msg = "AppID is: %s\r\nResult is:%s".formatted(weChatAppId, resultJson);
             throw new BusinessException(msg);
         }
 
@@ -53,7 +56,8 @@ public final class WechatHelper {
      * @return 是否合法
      */
     private static Boolean checkWeChatResult(String resultJson) {
-        return Json.toMap(resultJson).containsKey("openid");
+        var map = Json.toMap(resultJson);
+        return map != null && map.containsKey("openid");
     }
 
     /**
@@ -65,7 +69,11 @@ public final class WechatHelper {
      * @return URL
      */
     private static String buildGetTokenUrl(String code, String weChatAppId, String secret) {
-        return String.format("%s?appid=%s&secret=%s&code=%s&grant_type=authorization_code", GET_TOKEN_URL, weChatAppId, secret, code);
+        return String.format("%s?appid=%s&secret=%s&code=%s&grant_type=authorization_code",
+                GET_TOKEN_URL,
+                URLEncoder.encode(weChatAppId, StandardCharsets.UTF_8),
+                URLEncoder.encode(secret, StandardCharsets.UTF_8),
+                URLEncoder.encode(code, StandardCharsets.UTF_8));
     }
 
     /**
@@ -76,6 +84,9 @@ public final class WechatHelper {
      * @return URL
      */
     private static String buildGetUserInfoUrl(String openId, String accessToken) {
-        return String.format("%s?access_token=%s&openid=%s&lang=zh_CN", GET_USER_INFO_URL, accessToken, openId);
+        return String.format("%s?access_token=%s&openid=%s&lang=zh_CN",
+                GET_USER_INFO_URL,
+                URLEncoder.encode(accessToken, StandardCharsets.UTF_8),
+                URLEncoder.encode(openId, StandardCharsets.UTF_8));
     }
 }

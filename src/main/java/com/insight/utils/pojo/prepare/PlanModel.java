@@ -170,6 +170,10 @@ public class PlanModel extends BaseXo {
      */
     @JsonIgnore
     public Integer getModelType(Integer type) {
+        if (this.type == null) {
+            throw new BusinessException("模块类型不能为空");
+        }
+
         if (type == null) {
             throw new BusinessException("类型不能为空");
         }
@@ -186,7 +190,7 @@ public class PlanModel extends BaseXo {
             case 7 -> type == 6 ? resource == null ? this.type : 0 : 0;
             case 8 ->
                     type == 2 || type == 3 ? (resource == null ? this.type : 20 - this.type) : List.of(4, 9).contains(type) ? (resource == null ? 0 : 20 - this.type) : 0;
-            default -> throw new BusinessException("为定义的模块类型");
+            default -> throw new BusinessException("未定义的模块类型");
         };
     }
 
