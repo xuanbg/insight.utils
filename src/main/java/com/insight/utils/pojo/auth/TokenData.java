@@ -177,7 +177,7 @@ public class TokenData extends TokenKey {
      */
     @JsonIgnore
     public boolean isHalfLife() {
-        return getLife() > 0 && DateTime.getRemainSeconds(expiryTime) < life / 2;
+        return expiryTime != null && getLife() > 0 && DateTime.getRemainSeconds(expiryTime) < life / 2;
     }
 
     /**
@@ -187,7 +187,7 @@ public class TokenData extends TokenKey {
      */
     @JsonIgnore
     public boolean isExpiry() {
-        return getLife() > 0 && LocalDateTime.now().isAfter(expiryTime.plusSeconds(TIME_OUT));
+        return expiryTime != null && getLife() > 0 && LocalDateTime.now().isAfter(expiryTime.plusSeconds(TIME_OUT));
     }
 
     /**
@@ -197,7 +197,7 @@ public class TokenData extends TokenKey {
      */
     @JsonIgnore
     public boolean isPermitExpiry() {
-        return getPermitLife() > 0 && LocalDateTime.now().isAfter(permitTime.plusSeconds(getPermitLife()));
+        return permitTime != null && getPermitLife() > 0 && LocalDateTime.now().isAfter(permitTime.plusSeconds(getPermitLife()));
     }
 
     /**
