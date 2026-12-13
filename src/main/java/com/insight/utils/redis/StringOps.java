@@ -1,8 +1,10 @@
 package com.insight.utils.redis;
 
 import com.insight.utils.Json;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.types.Expiration;
 
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -11,6 +13,8 @@ import java.util.concurrent.TimeUnit;
  * @remark Redis String Value Ops
  */
 public final class StringOps extends KeyOps {
+    private static final DefaultRedisScript<Long> INCR_SCRIPT = new DefaultRedisScript<>(
+            "local c = redis.call('incr', KEYS[1]);if c == 1 or redis.call('ttl', KEYS[1]) < 0 then redis.call('expire', KEYS[1], ARGV[1]);end;return c", Long.class);
 
     /**
      * 从Redis读取指定键的值
@@ -176,5 +180,16 @@ public final class StringOps extends KeyOps {
      */
     public static Long increment(String key) {
         return REDIS.opsForValue().increment(key);
+    }
+
+    /**
+     * 对Key的值进行自增操作，并设置过期时间
+     *
+     * @param key 键
+     * @param ttl 过期时间(秒)
+     * @return 自增后的值
+     */
+    public static Long increment(String key, long ttl) {
+        return REDIS.execute(INCR_SCRIPT, List.of(key), String.valueOf(ttl));
     }
 }
