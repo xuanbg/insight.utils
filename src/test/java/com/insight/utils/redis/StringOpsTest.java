@@ -4,8 +4,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.redis.core.SetSpec;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.types.Expiration;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -137,6 +139,21 @@ class StringOpsTest {
     void increment() {
         when(TestRedis.VALUE.increment("k")).thenReturn(5L);
         assertEquals(5L, StringOps.increment("k").longValue());
+    }
+
+    @Test
+    void incrementWithTtl() {
+        when(TestRedis.TEMPLATE.execute(any(DefaultRedisScript.class), eq(List.of("k")), eq(60L)))
+                .thenReturn(1L);
+
+        assertEquals(1L, StringOps.increment("k", 60L).longValue());
+
+        var captor = ArgumentCaptor.forClass(DefaultRedisScript.class);
+        verify(TestRedis.TEMPLATE).execute(captor.capture(), eq(List.of("k")), eq(60L));
+
+        var script = captor.getValue().getScriptAsString();
+        assertTrue(script.contains("incr"));
+        assertTrue(script.contains("expire"));
     }
 
     public static class Bean {

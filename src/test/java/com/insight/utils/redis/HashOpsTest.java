@@ -5,8 +5,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -54,11 +54,22 @@ class HashOpsTest {
 
     @Test
     void entries() {
-        Map<Object, Object> map = new HashMap<>();
+        Map<Object, Object> map = new LinkedHashMap<>();
         map.put("name", "n");
+        map.put("obj", "{\"a\":1}");
+        map.put("list", "[1,2]");
+        map.put("text", "  v  ");
+        map.put("null", null);
         when(TestRedis.HASH.entries("k")).thenReturn(map);
 
-        assertEquals(map, HashOps.entries("k"));
+        var entries = HashOps.entries("k");
+        assertEquals("n", entries.get("name"));
+        assertEquals(Map.of("a", 1), entries.get("obj"));
+        assertEquals(List.of(1, 2), entries.get("list"));
+        assertEquals("v", entries.get("text"));
+        assertTrue(entries.containsKey("null"));
+        assertNull(entries.get("null"));
+
         assertEquals("n", HashOps.entries("k", Bean.class).getName());
     }
 
@@ -81,12 +92,15 @@ class HashOpsTest {
 
     @Test
     void valuesTyped() {
-        List<Object> values = List.of(Map.of("name", "n"));
-        when(TestRedis.HASH.values("k")).thenReturn(values);
+        Map<Object, Object> map = new LinkedHashMap<>();
+        map.put("a", "{\"name\":\"n\"}");
+        map.put("b", "{\"name\":\"m\"}");
+        when(TestRedis.HASH.entries("k")).thenReturn(map);
 
         var beans = HashOps.values("k", Bean.class);
-        assertEquals(1, beans.size());
+        assertEquals(2, beans.size());
         assertEquals("n", beans.get(0).getName());
+        assertEquals("m", beans.get(1).getName());
     }
 
     @Test
@@ -117,6 +131,17 @@ class HashOpsTest {
 
         HashOps.putAll("empty", Map.of());
         HashOps.putAll("null", null);
+    }
+
+    @Test
+    void increment() {
+        when(TestRedis.HASH.increment("k", "f", 1)).thenReturn(3L);
+        assertEquals(3L, HashOps.increment("k", "f").longValue());
+        verify(TestRedis.HASH).increment("k", "f", 1);
+
+        when(TestRedis.HASH.increment("k", "1", 1)).thenReturn(4L);
+        assertEquals(4L, HashOps.increment("k", 1).longValue());
+        verify(TestRedis.HASH).increment("k", "1", 1);
     }
 
     @Test
