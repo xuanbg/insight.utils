@@ -98,7 +98,7 @@ public class AppBase extends BaseXo {
     }
 
     public Boolean getPlatform() {
-        return platform;
+        return platform != null && platform;
     }
 
     public void setPlatform(Boolean platform) {
