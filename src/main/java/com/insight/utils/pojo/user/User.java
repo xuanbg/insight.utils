@@ -82,7 +82,7 @@ public class User extends UserBase {
     }
 
     public String getPayPassword() {
-        return Util.isEmpty(password) ? null : payPassword;
+        return Util.isEmpty(payPassword) ? null : payPassword;
     }
 
     public void setPayPassword(String payPassword) {
