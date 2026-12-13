@@ -190,6 +190,6 @@ public final class StringOps extends KeyOps {
      * @return 自增后的值
      */
     public static Long increment(String key, long ttl) {
-        return REDIS.execute(INCR_SCRIPT, List.of(key), String.valueOf(ttl));
+        return REDIS.execute(INCR_SCRIPT, List.of(key), ttl);
     }
 }
