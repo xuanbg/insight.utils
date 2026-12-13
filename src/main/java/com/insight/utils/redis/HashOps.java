@@ -158,6 +158,17 @@ public class HashOps extends KeyOps {
     }
 
     /**
+     * 为指定的Hash键的值进行自增
+     *
+     * @param key   键
+     * @param field 字段名称
+     * @return 自增后的值
+     */
+    public static Long increment(String key, Object field) {
+        return REDIS.opsForHash().increment(key, field.toString(), 1);
+    }
+
+    /**
      * 删除指定的Hash键
      *
      * @param key   键
