@@ -1,5 +1,6 @@
 package com.insight.utils.pojo.user;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.insight.utils.Util;
 
 import java.time.LocalDateTime;
@@ -19,16 +20,19 @@ public class User extends UserBase {
     /**
      * 登录密码
      */
+    @JsonIgnore
     private String password;
 
     /**
      * 支付密码
      */
+    @JsonIgnore
     private String payPassword;
 
     /**
      * 微信UnionID
      */
+    @JsonIgnore
     private String unionId;
 
     /**

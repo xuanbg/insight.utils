@@ -1,5 +1,6 @@
 package com.insight.utils.pojo.user;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.insight.utils.Util;
 import com.insight.utils.pojo.auth.OpenId;
 import com.insight.utils.pojo.base.BaseXo;
@@ -47,6 +48,7 @@ public class UserBase extends BaseXo {
     /**
      * 第三方OpenId
      */
+    @JsonIgnore
     private List<OpenId> openIds;
 
     /**
