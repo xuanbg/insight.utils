@@ -3,9 +3,7 @@ package com.insight.utils.redis;
 import com.insight.utils.Json;
 import com.insight.utils.pojo.base.BusinessException;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * @author 宣炳刚
@@ -72,8 +70,12 @@ public class HashOps extends KeyOps {
      * @param key 键
      * @return Value
      */
-    public static Map<Object, Object> entries(String key) {
-        return REDIS.opsForHash().entries(key);
+    public static Map<String, Object> entries(String key) {
+        var raw = REDIS.opsForHash().entries(key);
+        var map = new LinkedHashMap<String, Object>(raw.size());
+
+        raw.forEach((k, v) -> map.put(k.toString(), decode(v)));
+        return map;
     }
 
     /**
@@ -117,7 +119,8 @@ public class HashOps extends KeyOps {
      * @return Value
      */
     public static <T> List<T> values(String key, Class<T> type) {
-        return Json.toList(REDIS.opsForHash().values(key), type);
+        var values = new ArrayList<>(entries(key).values());
+        return Json.toList(values, type);
     }
 
     /**
@@ -180,5 +183,30 @@ public class HashOps extends KeyOps {
         }
 
         REDIS.opsForHash().delete(key, field.toString());
+    }
+
+    /**
+     * 解码
+     *
+     * @param value 待解码的值
+     * @return 解码后的值
+     */
+    private static Object decode(Object value) {
+        if (value == null) {
+            return null;
+        }
+
+        var text = value.toString().trim();
+        if (text.startsWith("{")) {
+            var map = Json.toMap(text);
+            return map != null ? map : text;
+        }
+
+        if (text.startsWith("[")) {
+            var list = Json.toList(text, Object.class);
+            return list != null ? list : text;
+        }
+
+        return text;
     }
 }
