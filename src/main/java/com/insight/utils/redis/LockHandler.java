@@ -3,10 +3,10 @@ package com.insight.utils.redis;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.types.Expiration;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
-import java.util.concurrent.TimeUnit;
 
 import static com.insight.utils.redis.KeyOps.REDIS;
 
@@ -31,42 +31,6 @@ public class LockHandler {
      * 默认尝试3s
      */
     private final static int LOCK_TRY_TIMEOUT = 3 * 1000;
-
-    /**
-     * 操作redis获取全局锁
-     *
-     * @param param       锁的名称
-     * @param timeout     超时时间(毫秒)
-     * @param tryInterval 多少ms尝试一次
-     * @param expire      锁过期时间(毫秒)
-     * @return true 获取成功，false获取失败
-     */
-    public boolean getLock(LockParam param, int timeout, int tryInterval, int expire) {
-        var key = "Lock:" + param.getKey();
-        var value = param.getValue();
-        if (value == null || value.isEmpty()) {
-            return false;
-        }
-
-        var deadline = System.currentTimeMillis() + timeout;
-        try {
-            while (true) {
-                var ok = REDIS.opsForValue().setIfAbsent(key, value, expire, TimeUnit.MILLISECONDS);
-                if (ok != null && ok) {
-                    return true;
-                }
-
-                if (System.currentTimeMillis() >= deadline) {
-                    return false;
-                }
-
-                Thread.sleep(tryInterval);
-            }
-        } catch (Exception e) {
-            logger.error(e.getMessage());
-            return false;
-        }
-    }
 
     /**
      * 尝试获取全局锁
@@ -112,6 +76,43 @@ public class LockHandler {
      */
     public boolean tryLock(LockParam param, int timeout, int tryInterval, int paramExpireTime) {
         return getLock(param, timeout, tryInterval, paramExpireTime);
+    }
+
+    /**
+     * 操作redis获取全局锁
+     *
+     * @param param       锁的名称
+     * @param timeout     超时时间(毫秒)
+     * @param tryInterval 多少ms尝试一次
+     * @param expire      锁过期时间(毫秒)
+     * @return true 获取成功，false获取失败
+     */
+    private boolean getLock(LockParam param, int timeout, int tryInterval, int expire) {
+        var key = "Lock:" + param.getKey();
+        var value = param.getValue();
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+
+        var deadline = System.currentTimeMillis() + timeout;
+        try {
+            while (true) {
+                var expired = Expiration.milliseconds(expire);
+                var ok = REDIS.opsForValue().set(key, value, spec -> spec.ifAbsent().expiration(expired));
+                if (ok != null && ok) {
+                    return true;
+                }
+
+                if (System.currentTimeMillis() >= deadline) {
+                    return false;
+                }
+
+                Thread.sleep(tryInterval);
+            }
+        } catch (Exception e) {
+            logger.error(e.getMessage());
+            return false;
+        }
     }
 
     /**

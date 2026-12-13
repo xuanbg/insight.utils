@@ -4,11 +4,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
-import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
@@ -69,7 +67,7 @@ class GeneratorTest {
     }
 
     private static void stubLock() {
-        when(TestRedis.VALUE.setIfAbsent(anyString(), anyString(), anyLong(), any(TimeUnit.class)))
+        when(TestRedis.VALUE.set(anyString(), anyString(), any(java.util.function.Consumer.class)))
                 .thenReturn(true);
         when(TestRedis.TEMPLATE.execute(any(), any(), any())).thenReturn(1L);
     }

@@ -3,6 +3,7 @@ package com.insight.utils.redis;
 import com.insight.utils.common.ContextHolder;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
+import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -54,7 +55,7 @@ public class KeyOps {
         if (time == 0) {
             delete(key);
         } else {
-            REDIS.expire(key, time, unit);
+            REDIS.expire(key, Duration.of(time, unit.toChronoUnit()));
         }
     }
 

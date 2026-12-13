@@ -3,11 +3,11 @@ package com.insight.utils.redis;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -50,20 +50,20 @@ class KeyOpsTest {
         verify(TestRedis.TEMPLATE).delete("k");
 
         KeyOps.setExpire("k", 10, TimeUnit.SECONDS);
-        verify(TestRedis.TEMPLATE).expire("k", 10, TimeUnit.SECONDS);
+        verify(TestRedis.TEMPLATE).expire("k", Duration.ofSeconds(10));
     }
 
     @Test
     void changeExpire() {
         when(TestRedis.TEMPLATE.getExpire("k")).thenReturn(100L);
         KeyOps.changeExpire("k", 10);
-        verify(TestRedis.TEMPLATE).expire("k", 110, TimeUnit.SECONDS);
+        verify(TestRedis.TEMPLATE).expire("k", Duration.ofSeconds(110));
 
         KeyOps.changeExpire("k", -200);
         verify(TestRedis.TEMPLATE).delete("k");
 
         when(TestRedis.TEMPLATE.getExpire("permanent")).thenReturn(-1L);
         KeyOps.changeExpire("permanent", -10);
-        verify(TestRedis.TEMPLATE, never()).expire(eq("permanent"), anyLong(), any());
+        verify(TestRedis.TEMPLATE, never()).expire(eq("permanent"), any(Duration.class));
     }
 }
