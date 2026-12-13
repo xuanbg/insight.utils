@@ -152,7 +152,7 @@ public class TokenData extends TokenKey {
     }
 
     public Boolean getAutoRefresh() {
-        return autoRefresh;
+        return autoRefresh != null && autoRefresh;
     }
 
     public void setAutoRefresh(Boolean autoRefresh) {
