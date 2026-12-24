@@ -91,9 +91,7 @@ public class PaperGroup {
 
     @JsonIgnore
     public Boolean hasErrors() {
-        return Util.isEmpty(problems)
-                || problems.stream().anyMatch(Objects::isNull)
-                || problems.stream().anyMatch(ProblemGroup::hasErrors);
+        return Util.isEmpty(problems) || problems.stream().filter(Objects::nonNull).anyMatch(ProblemGroup::hasErrors);
     }
 }
 

@@ -85,9 +85,7 @@ public class ProblemGroup extends BaseXo {
 
     @JsonIgnore
     public Boolean hasErrors() {
-        return Util.isEmpty(problems)
-                || problems.stream().anyMatch(Objects::isNull)
-                || problems.stream().anyMatch(ProblemCore::hasErrors);
+        return Util.isEmpty(problems) || problems.stream().filter(Objects::nonNull).anyMatch(ProblemCore::hasErrors);
     }
 }
 

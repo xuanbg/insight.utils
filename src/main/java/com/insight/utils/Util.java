@@ -647,7 +647,7 @@ public final class Util {
      * @return 是否不为空
      */
     public static <T> boolean isNotEmpty(List<T> list) {
-        return list != null && !list.isEmpty() && list.stream().allMatch(Objects::nonNull);
+        return list != null && !list.isEmpty() && list.stream().anyMatch(Objects::nonNull);
     }
 
     /**
