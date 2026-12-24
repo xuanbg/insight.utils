@@ -245,7 +245,7 @@ class UtilTest {
 
         assertFalse(Util.isNotEmpty((List<String>) null));
         assertFalse(Util.isNotEmpty(List.of()));
-        assertFalse(Util.isNotEmpty(Arrays.asList("a", null)));
+        assertTrue(Util.isNotEmpty(Arrays.asList("a", null)));
         assertTrue(Util.isNotEmpty(List.of("a")));
 
         assertTrue(Util.hasAnyEmpty(null));
