@@ -7,6 +7,7 @@ import com.insight.utils.Util;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * @author 宣炳刚
@@ -61,7 +62,7 @@ public class PaperGroup {
     }
 
     public List<ProblemGroup> getProblems() {
-        return problems == null ? List.of() : problems;
+        return problems == null ? List.of() : problems.stream().filter(Objects::nonNull).toList();
     }
 
     public void setProblems(List<ProblemGroup> problems) {
@@ -72,19 +73,27 @@ public class PaperGroup {
     public BigDecimal getPoint() {
         return Util.isEmpty(problems)
                 ? BigDecimal.ZERO
-                : problems.stream().map(ProblemGroup::getPoint).reduce(BigDecimal.ZERO, BigDecimal::add);
+                : problems.stream()
+                .filter(Objects::nonNull)
+                .map(ProblemGroup::getPoint)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     @JsonIgnore
     public List<ProblemCore> getProblemList() {
         return Util.isEmpty(problems)
                 ? new ArrayList<>()
-                : problems.stream().flatMap(i -> i.getProblems().stream()).toList();
+                : problems.stream()
+                .filter(Objects::nonNull)
+                .flatMap(i -> i.getProblems().stream())
+                .toList();
     }
 
     @JsonIgnore
     public Boolean hasErrors() {
-        return Util.isEmpty(problems) || problems.stream().anyMatch(ProblemGroup::hasErrors);
+        return Util.isEmpty(problems)
+                || problems.stream().anyMatch(Objects::isNull)
+                || problems.stream().anyMatch(ProblemGroup::hasErrors);
     }
 }
 

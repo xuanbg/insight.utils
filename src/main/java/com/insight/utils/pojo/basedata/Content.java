@@ -13,6 +13,7 @@ import com.insight.utils.pojo.paper.ProblemGroup;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * @author 宣炳刚
@@ -254,7 +255,10 @@ public class Content extends BaseXo {
     public BigDecimal getPoint() {
         return Util.isEmpty(groups)
                 ? BigDecimal.ZERO
-                : groups.stream().map(PaperGroup::getPoint).reduce(BigDecimal.ZERO, BigDecimal::add);
+                : groups.stream()
+                .filter(Objects::nonNull)
+                .map(PaperGroup::getPoint)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /**
@@ -264,7 +268,13 @@ public class Content extends BaseXo {
      */
     @JsonIgnore
     public List<Long> getGroupIds() {
-        return groups == null ? List.of() : groups.stream().flatMap(g -> g.getProblems().stream()).map(ProblemGroup::getId).toList();
+        return groups == null
+                ? List.of()
+                : groups.stream()
+                .filter(Objects::nonNull)
+                .flatMap(g -> g.getProblems().stream())
+                .map(ProblemGroup::getId)
+                .toList();
     }
 
     /**
@@ -274,7 +284,7 @@ public class Content extends BaseXo {
      */
     @JsonIgnore
     public List<Long> getProblemIds() {
-        return getProblems().stream().map(ProblemCore::getId).toList();
+        return getProblems().stream().filter(Objects::nonNull).map(ProblemCore::getId).toList();
     }
 
     /**
@@ -286,7 +296,10 @@ public class Content extends BaseXo {
     public List<ProblemCore> getProblems() {
         return Util.isEmpty(groups)
                 ? new ArrayList<>()
-                : groups.stream().flatMap(i -> i.getProblemList().stream()).toList();
+                : groups.stream()
+                .filter(Objects::nonNull)
+                .flatMap(i -> i.getProblemList().stream().filter(Objects::nonNull))
+                .toList();
     }
 
     /**
@@ -297,7 +310,11 @@ public class Content extends BaseXo {
      */
     @JsonIgnore
     public ProblemCore getProblem(Long id) {
-        return getProblems().stream().filter(i -> i.equals(id)).findFirst().orElse(null);
+        return getProblems().stream()
+                .filter(Objects::nonNull)
+                .filter(i -> i.equals(id))
+                .findFirst()
+                .orElse(null);
     }
 
     /**

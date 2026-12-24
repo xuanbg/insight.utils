@@ -7,6 +7,7 @@ import com.insight.utils.pojo.base.BaseXo;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * @author 宣炳刚
@@ -76,12 +77,17 @@ public class ProblemGroup extends BaseXo {
     public BigDecimal getPoint() {
         return Util.isEmpty(problems)
                 ? BigDecimal.ZERO
-                : problems.stream().map(ProblemCore::getPoint).reduce(BigDecimal.ZERO, BigDecimal::add);
+                : problems.stream()
+                .filter(Objects::nonNull)
+                .map(ProblemCore::getPoint)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     @JsonIgnore
     public Boolean hasErrors() {
-        return Util.isEmpty(problems) || problems.stream().anyMatch(ProblemCore::hasErrors);
+        return Util.isEmpty(problems)
+                || problems.stream().anyMatch(Objects::isNull)
+                || problems.stream().anyMatch(ProblemCore::hasErrors);
     }
 }
 
