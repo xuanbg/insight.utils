@@ -4,6 +4,7 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.util.Arrays;
 
 /**
  * @author duxl
@@ -77,19 +78,20 @@ public final class IDValidator {
         }
 
         var idcard17 = idcard.substring(0, 17);
-        if (isDigital(idcard17)) {
+        if (!isDigital(idcard17)) {
             return false;
         }
 
         // 校验省份
         var provinceid = idcard.substring(0, 2);
-        if (checkProvinceid(provinceid)) {
+        if (!isValidProvinceId(provinceid)) {
             return false;
         }
 
         // 校验出生日期
         var birthday = idcard.substring(6, 14);
         var sdf = new SimpleDateFormat("yyyyMMdd");
+        sdf.setLenient(false);
         try {
             var birthDate = sdf.parse(birthday);
             var tmpDate = sdf.format(birthDate);
@@ -132,13 +134,13 @@ public final class IDValidator {
         }
 
         // 15全部为数字
-        if (isDigital(idcard)) {
+        if (!isDigital(idcard)) {
             return false;
         }
 
         // 校验省份
         var provinceid = idcard.substring(0, 2);
-        if (checkProvinceid(provinceid)) {
+        if (!isValidProvinceId(provinceid)) {
             return false;
         }
 
@@ -166,13 +168,13 @@ public final class IDValidator {
             return null;
         }
 
-        if (isDigital(idcard)) {
+        if (!isDigital(idcard)) {
             return null;
         }
 
         // 校验省份
         var provinceid = idcard.substring(0, 2);
-        if (checkProvinceid(provinceid)) {
+        if (!isValidProvinceId(provinceid)) {
             return null;
         }
 
@@ -207,26 +209,21 @@ public final class IDValidator {
     /**
      * 校验省份
      *
-     * @param provinceid 省份ID
-     * @return 合法返回TRUE，否则返回FALSE
+     * @param provinceId 省份ID
+     * @return 合法返回true，否则返回false
      */
-    private static boolean checkProvinceid(String provinceid) {
-        for (var id : cityCode) {
-            if (id.equals(provinceid)) {
-                return false;
-            }
-        }
-        return true;
+    private static boolean isValidProvinceId(String provinceId) {
+        return Arrays.asList(cityCode).contains(provinceId);
     }
 
     /**
      * 数字验证
      *
-     * @param str 数字
-     * @return 是否合法
+     * @param str 字符串
+     * @return 全部为数字返回true，否则返回false
      */
     private static boolean isDigital(String str) {
-        return !str.matches("^[0-9]*$");
+        return str == null || !str.matches("^[0-9]+$");
     }
 
     /**

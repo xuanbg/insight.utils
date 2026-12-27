@@ -690,8 +690,9 @@ String text = HttpUtil.get(url, String.class);
 - `application/json` 或未设置：JSON
 - `multipart/form-data`：表单 + 文本字段
 - `application/x-www-form-urlencoded`：URL 编码表单
+- 其他 `Content-Type`：当请求体非空时抛出 `BusinessException`，不会静默丢弃请求体
 
-> `Content-Type` 判断大小写不敏感。
+> `Content-Type` 判断大小写不敏感。multipart / urlencoded 请求体必须能转换为 JSON 对象（如 `Map` 或实体对象）。
 > `put` / `delete` 默认发送 JSON 请求体。
 > `HttpUtil` 复用 `HttpClient.getHttpClient()` 的单例连接池，遵循连接超时 10 秒 / Socket 超时 30 秒 / 连接池获取超时 5 秒，且**不自动跟随 3xx 重定向**。
 
@@ -709,12 +710,14 @@ KeyOps.delete("user:1");
 
 long expire = KeyOps.getExpire("user:1"); // 秒，-2 表示不存在
 KeyOps.setExpire("user:1", 1, TimeUnit.HOURS);
-KeyOps.changeExpire("user:1", -60); // 减少 60 秒，<=0 时删除
+KeyOps.changeExpire("user:1", -60); // 减少 60 秒
 
 // 执行 Redis Lua 脚本
 DefaultRedisScript<Long> script = new DefaultRedisScript<>("return 1", Long.class);
 Long result = KeyOps.execute(script, List.of("user:1"), "arg1");
 ```
+
+> `setExpire` 的时间长度 `<= 0` 时删除该键；`changeExpire` 修改后的剩余时间 `<= 0` 时同样删除该键。
 
 ### 12.2 StringOps
 
@@ -730,9 +733,10 @@ Boolean ok = StringOps.setIfAbsent("lock:key", "1", 30); // 30 秒
 Boolean ok2 = StringOps.setIfPresent("user:1", user);
 
 Long count = StringOps.increment("counter");
+Long ttlCount = StringOps.increment("counter:ttl", 60); // 60 秒过期
 ```
 
-> `StringOps.set(key, value)` 的 `time` 为 `null`、0 或负数时不设置过期时间。
+> `StringOps.set(key, value)` 的 `time` 为 `null`、0 或负数时不设置过期时间；`StringOps.increment(key, ttl)` 的 `ttl` 小于等于 0 时同样不设置过期时间。
 
 ### 12.3 HashOps
 
@@ -751,9 +755,10 @@ List<User> values = HashOps.values("user:1", User.class);
 
 HashOps.putAll("user:1", user); // 对象字段逐项写入，嵌套值会序列化为 JSON
 HashOps.delete("user:1", "name");
+HashOps.increment("user:1", "loginCount");
 ```
 
-> `HashOps.entries(key, type)` 会自动识别值中以 `{` / `[` 开头的 JSON 对象/数组并反序列化后填充目标对象；非法 JSON 字符串按原字符串保留。`HashOps.entries(key)` 返回未解码的原始字段值 `Map<Object, Object>`。
+> `HashOps.entries(key)` 会去除字符串值首尾空白，并自动识别以 `{` / `[` 开头且合法的 JSON 对象/数组并反序列化为 `Map` / `List`；非法 JSON 字符串按去除首尾空白后的原字符串保留。`HashOps.entries(key, type)` 与 `HashOps.values(key, type)` 均基于 `HashOps.entries(key)` 的解析结果进行类型转换。
 
 ### 12.4 SetOps
 

@@ -4,10 +4,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.types.Expiration;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -104,6 +106,16 @@ class StringOpsTest {
     void increment() {
         when(TestRedis.VALUE.increment("k")).thenReturn(5L);
         assertEquals(5L, StringOps.increment("k").longValue());
+
+        when(TestRedis.VALUE.increment("ttl0")).thenReturn(5L);
+        assertEquals(5L, StringOps.increment("ttl0", 0L).longValue());
+        verify(TestRedis.VALUE).increment("k");
+        verify(TestRedis.VALUE).increment("ttl0");
+
+        when(TestRedis.TEMPLATE.execute(org.mockito.ArgumentMatchers.any(), eq(List.of("ttl")), eq(10L)))
+                .thenReturn(3L);
+        assertEquals(3L, StringOps.increment("ttl", 10L).longValue());
+        verify(TestRedis.TEMPLATE).execute(org.mockito.ArgumentMatchers.any(), eq(List.of("ttl")), eq(10L));
     }
 
     public static class Bean {

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -71,6 +72,9 @@ class HashOpsTest {
         assertNull(entries.get("null"));
 
         assertEquals("n", HashOps.entries("k", Bean.class).getName());
+
+        when(TestRedis.HASH.entries("empty")).thenReturn(null);
+        assertTrue(HashOps.entries("empty").isEmpty());
     }
 
     @Test
@@ -170,6 +174,8 @@ class HashOpsTest {
         when(TestRedis.HASH.increment("k", "1", 1)).thenReturn(4L);
         assertEquals(4L, HashOps.increment("k", 1).longValue());
         verify(TestRedis.HASH).increment("k", "1", 1);
+
+        assertThrows(BusinessException.class, () -> HashOps.increment("k", null));
     }
 
     @Test

@@ -62,6 +62,9 @@ class KeyOpsTest {
         KeyOps.setExpire("k", 0, TimeUnit.SECONDS);
         verify(TestRedis.TEMPLATE).delete("k");
 
+        KeyOps.setExpire("k", -1, TimeUnit.SECONDS);
+        verify(TestRedis.TEMPLATE, org.mockito.Mockito.times(2)).delete("k");
+
         KeyOps.setExpire("k", 10, TimeUnit.SECONDS);
         verify(TestRedis.TEMPLATE).expire("k", Expiration.from(10, TimeUnit.SECONDS));
     }

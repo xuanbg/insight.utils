@@ -24,6 +24,10 @@ class UserTest {
 
         var json = Json.toJson(user);
         assertTrue(json.contains("\"name\":\"n\""));
+        assertFalse(json.contains("password"));
+        assertFalse(json.contains("payPassword"));
+        assertFalse(json.contains("unionId"));
+        assertFalse(json.contains("openIds"));
 
         var parsed = Json.toBean("""
                 {"name":"n","password":"p","payPassword":"pp","unionId":"u",

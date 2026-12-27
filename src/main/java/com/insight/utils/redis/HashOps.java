@@ -71,7 +71,14 @@ public class HashOps extends KeyOps {
      * @return Value
      */
     public static Map<Object, Object> entries(String key) {
-        return redis().opsForHash().entries(key);
+        var raw = redis().opsForHash().entries(key);
+        if (raw == null || raw.isEmpty()) {
+            return new LinkedHashMap<>();
+        }
+
+        var map = new LinkedHashMap<Object, Object>(raw.size());
+        raw.forEach((k, v) -> map.put(String.valueOf(k), decodeHashValue(v)));
+        return map;
     }
 
     /**
@@ -84,13 +91,11 @@ public class HashOps extends KeyOps {
      */
     public static <T> T entries(String key, Class<T> type) {
         var raw = entries(key);
-        if (raw == null || raw.isEmpty()) {
+        if (raw.isEmpty()) {
             return Json.toBean("{}", type);
         }
 
-        var decoded = new LinkedHashMap<String, Object>(raw.size());
-        raw.forEach((k, v) -> decoded.put(String.valueOf(k), decodeHashValue(v)));
-        return Json.toBean(decoded, type);
+        return Json.toBean(raw, type);
     }
 
     /**
@@ -122,20 +127,13 @@ public class HashOps extends KeyOps {
      * @return Value
      */
     public static <T> List<T> values(String key, Class<T> type) {
-        var raw = redis().opsForHash().values(key);
-        if (raw == null || raw.isEmpty()) {
+        var raw = entries(key);
+        if (raw.isEmpty()) {
             return new ArrayList<>();
         }
 
-        var list = new ArrayList<T>(raw.size());
-        for (var value : raw) {
-            if (value == null) {
-                continue;
-            }
-            list.add(value instanceof String s ? Json.toBean(s, type) : Json.toBean(value, type));
-        }
-
-        return list;
+        var values = new ArrayList<>(raw.values());
+        return Json.toList(values, type);
     }
 
     /**
@@ -190,6 +188,21 @@ public class HashOps extends KeyOps {
     }
 
     /**
+     * 为指定的Hash键的值进行自增
+     *
+     * @param key   键
+     * @param field 字段名称
+     * @return 自增后的值
+     */
+    public static Long increment(String key, Object field) {
+        if (field == null) {
+            throw new BusinessException("field 不能为空");
+        }
+
+        return redis().opsForHash().increment(key, field.toString(), 1);
+    }
+
+    /**
      * 解码Hash值
      *
      * @param value 值
@@ -200,16 +213,25 @@ public class HashOps extends KeyOps {
             return value;
         }
 
-        var text = s.stripLeading();
-        if (!text.startsWith("{") && !text.startsWith("[")) {
-            return s;
+        var text = s.trim();
+        if (text.startsWith("{")) {
+            try {
+                var map = Json.toMap(text);
+                return map != null ? map : text;
+            } catch (BusinessException e) {
+                return text;
+            }
         }
 
-        try {
-            var decoded = Json.toBean(s, Object.class);
-            return decoded == null ? s : decoded;
-        } catch (BusinessException e) {
-            return s;
+        if (text.startsWith("[")) {
+            try {
+                var list = Json.toList(text, Object.class);
+                return list != null ? list : text;
+            } catch (BusinessException e) {
+                return text;
+            }
         }
+
+        return text;
     }
 }

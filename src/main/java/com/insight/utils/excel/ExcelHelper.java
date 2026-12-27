@@ -76,6 +76,10 @@ public class ExcelHelper {
      * @param ver Excel文件版本
      */
     public ExcelHelper(ExcelVer ver) {
+        if (ver == null) {
+            throw new BusinessException("Excel文件版本不能为空");
+        }
+
         switch (ver) {
             case XLS -> {
                 workbook = new HSSFWorkbook();
@@ -157,6 +161,10 @@ public class ExcelHelper {
      * @return 是否通过校验
      */
     public Boolean verifyColumns(int sheetIndex, String keys) {
+        if (!sheetIsExist(sheetIndex)) {
+            return false;
+        }
+
         var sheetName = workbook.getSheetName(sheetIndex);
         return verifyColumns(sheetName, keys);
     }
@@ -199,6 +207,10 @@ public class ExcelHelper {
      * @return 是否通过校验
      */
     public Boolean verifyColumns(int sheetIndex, Class<?> type) {
+        if (!sheetIsExist(sheetIndex)) {
+            return false;
+        }
+
         var sheetName = workbook.getSheetName(sheetIndex);
         return verifyColumns(sheetName, type);
     }
@@ -308,14 +320,12 @@ public class ExcelHelper {
      * @return 文件路径
      */
     public ByteArrayOutputStream exportStream() throws IOException {
-        try (var stream = new ByteArrayOutputStream()) {
-            if (workbook != null) {
-                workbook.write(stream);
-                stream.close();
-            }
-
-            return stream;
+        var stream = new ByteArrayOutputStream();
+        if (workbook != null) {
+            workbook.write(stream);
         }
+
+        return stream;
     }
 
     /**
@@ -362,6 +372,10 @@ public class ExcelHelper {
      * @return 指定类型的集合
      */
     public <T> List<T> importSheet(int sheetIndex, Class<T> type) throws Exception {
+        if (!sheetIsExist(sheetIndex)) {
+            return List.of();
+        }
+
         var name = workbook.getSheetName(sheetIndex);
         return importSheet(name, type);
     }

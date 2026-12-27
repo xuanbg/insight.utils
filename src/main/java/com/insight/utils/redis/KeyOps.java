@@ -85,7 +85,7 @@ public class KeyOps {
      * @param unit 时间单位
      */
     public static void setExpire(String key, long time, TimeUnit unit) {
-        if (time == 0) {
+        if (time <= 0) {
             delete(key);
         } else {
             redis().expire(key, Expiration.from(time, unit));

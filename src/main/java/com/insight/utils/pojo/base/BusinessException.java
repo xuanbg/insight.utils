@@ -38,6 +38,30 @@ public class BusinessException extends RuntimeException {
     }
 
     /**
+     * 构造方法
+     *
+     * @param message 异常消息
+     * @param cause   原始异常
+     */
+    public BusinessException(String message, Throwable cause) {
+        super(cause);
+        this.message = message;
+    }
+
+    /**
+     * 构造方法
+     *
+     * @param code    异常代码
+     * @param message 异常消息
+     * @param cause   原始异常
+     */
+    public BusinessException(Integer code, String message, Throwable cause) {
+        super(cause);
+        this.code = code;
+        this.message = message;
+    }
+
+    /**
      * 获取错误代码
      *
      * @return 错误代码

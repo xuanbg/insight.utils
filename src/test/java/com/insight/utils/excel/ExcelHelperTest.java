@@ -25,10 +25,14 @@ class ExcelHelperTest {
 
     @Test
     void constructorsAndSheets() {
+        assertThrows(BusinessException.class, () -> new ExcelHelper((ExcelVer) null));
+
         var helper = new ExcelHelper();
         assertFalse(helper.sheetIsExist(-1));
         assertFalse(helper.sheetIsExist(0));
         assertFalse(helper.sheetIsExist("Sheet1"));
+        assertFalse(helper.verifyColumns(-1, "姓名"));
+        assertFalse(helper.verifyColumns(-1, Row.class));
 
         helper.createTemplate(Row.class);
         assertTrue(helper.sheetIsExist(0));
@@ -179,6 +183,8 @@ class ExcelHelperTest {
         assertEquals(1, helper.importSheet(Row.class).size());
         assertEquals(1, helper.importSheet(0, Row.class).size());
         assertEquals(1, helper.importSheet("Sheet1", Row.class).size());
+        assertTrue(helper.importSheet(-1, Row.class).isEmpty());
+        assertTrue(helper.importSheet(99, Row.class).isEmpty());
     }
 
     public static class Row {

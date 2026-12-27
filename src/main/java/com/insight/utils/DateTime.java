@@ -262,10 +262,18 @@ public final class DateTime {
             throw new BusinessException("年份不能为空且周次必须大于0");
         }
 
-        var firstDay = LocalDate.of(Integer.parseInt(year), 1, 1);
-        var weekStart = firstDay.minusDays(firstDay.getDayOfWeek().getValue() - 1L);
+        try {
+            var yearValue = Integer.parseInt(year.trim());
+            if (yearValue < 1 || yearValue > 9999) {
+                throw new BusinessException("年份必须在 1-9999 之间");
+            }
 
-        return weekStart.plusWeeks(weeks - 1L);
+            var firstDay = LocalDate.of(yearValue, 1, 1);
+            var weekStart = firstDay.minusDays(firstDay.getDayOfWeek().getValue() - 1L);
+            return weekStart.plusWeeks(weeks - 1L);
+        } catch (NumberFormatException | java.time.DateTimeException e) {
+            throw new BusinessException("不合法的年份或周次: " + year + ", " + weeks);
+        }
     }
 
     /**

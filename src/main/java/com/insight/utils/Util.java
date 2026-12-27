@@ -232,8 +232,11 @@ public final class Util {
      * @return 随机正整数
      */
     public static int getRandom(int max) {
-        var random = Math.random() * (max + 1);
-        return (int) Math.floor(random);
+        if (max < 0) {
+            throw new IllegalArgumentException("max 不能小于0");
+        }
+
+        return (int) ThreadLocalRandom.current().nextLong((long) max + 1);
     }
 
     /**
@@ -333,7 +336,7 @@ public final class Util {
             return "零元整";
         }
 
-        if (amount > Long.parseLong("99999999999999")) {
+        if (amount > 99999999999999L || amount < -99999999999999L) {
             return "不支持万亿及更高金额";
         }
 

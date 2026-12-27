@@ -71,6 +71,10 @@ public final class Json {
      * @return 格式化后的 JSON 字符串
      */
     public static String toPrettyJson(Object obj) {
+        if (obj == null) {
+            return null;
+        }
+
         try {
             return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(obj);
         } catch (JacksonException e) {

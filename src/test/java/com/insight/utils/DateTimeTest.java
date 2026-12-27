@@ -92,6 +92,9 @@ class DateTimeTest {
         assertThrows(BusinessException.class, () -> DateTime.getWeeksOfYeay("2024", null));
         assertThrows(BusinessException.class, () -> DateTime.getWeeksOfYeay("2024", 0));
         assertThrows(BusinessException.class, () -> DateTime.getWeeksOfYeay("2024", -1));
+        assertThrows(BusinessException.class, () -> DateTime.getWeeksOfYeay("abc", 1));
+        assertThrows(BusinessException.class, () -> DateTime.getWeeksOfYeay("0", 1));
+        assertThrows(BusinessException.class, () -> DateTime.getWeeksOfYeay("10000", 1));
     }
 
     @Test

@@ -131,6 +131,12 @@ class HttpClientTest {
         var existing = new TreeMap<String, Object>();
         existing.put("q", "a b");
         assertEquals("http://x?k=v&q=a+b", HttpClient.buildUrl("http://x?k=v", existing));
+        assertEquals("http://x?q=a+b", HttpClient.buildUrl("http://x?", existing));
+        assertEquals("http://x?k=v&q=a+b", HttpClient.buildUrl("http://x?k=v&", existing));
+
+        var onlyNull = new TreeMap<String, Object>();
+        onlyNull.put("c", null);
+        assertEquals("http://x?", HttpClient.buildUrl("http://x?", onlyNull));
     }
 
     @Test

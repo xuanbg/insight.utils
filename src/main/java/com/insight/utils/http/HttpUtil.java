@@ -161,17 +161,21 @@ public final class HttpUtil {
                 var val = Json.toJson(body);
                 request.setEntity(new StringEntity(val, ContentType.APPLICATION_JSON));
             } else if (lowerType.contains("multipart")) {
+                var form = toStringValueMap(body);
                 var multipartEntityBuilder = MultipartEntityBuilder.create();
-                Json.toStringValueMap(body).forEach(multipartEntityBuilder::addTextBody);
+                form.forEach(multipartEntityBuilder::addTextBody);
                 request.setEntity(multipartEntityBuilder.build());
             } else if (lowerType.contains("urlencoded")) {
+                var form = toStringValueMap(body);
                 List<NameValuePair> list = new ArrayList<>();
-                Json.toStringValueMap(body).forEach((k, v) -> list.add(new BasicNameValuePair(k, v)));
+                form.forEach((k, v) -> list.add(new BasicNameValuePair(k, v)));
                 try {
                     request.setEntity(new UrlEncodedFormEntity(list, encoding));
                 } catch (UnsupportedEncodingException e) {
-                    throw new RuntimeException(e);
+                    throw new BusinessException("不支持的编码: " + encoding, e);
                 }
+            } else {
+                throw new BusinessException("不支持的Content-Type: " + contentType);
             }
         }
 
@@ -330,6 +334,21 @@ public final class HttpUtil {
     }
 
     /**
+     * 将请求体转换为字符串键值对表单
+     *
+     * @param body 请求体
+     * @return 表单键值对
+     */
+    private static Map<String, String> toStringValueMap(Object body) {
+        var map = Json.toStringValueMap(body);
+        if (map == null) {
+            throw new BusinessException("表单请求体必须为对象或Map");
+        }
+
+        return map;
+    }
+
+    /**
      * 发送HTTP请求
      *
      * @param request  HttpUriRequest
@@ -351,7 +370,7 @@ public final class HttpUtil {
             var entity = response.getEntity();
             return entity == null ? "" : EntityUtils.toString(entity, encoding);
         } catch (IOException ex) {
-            throw new BusinessException(ex.getMessage());
+            throw new BusinessException(ex.getMessage(), ex);
         } finally {
             HttpClientUtils.closeQuietly(response);
         }

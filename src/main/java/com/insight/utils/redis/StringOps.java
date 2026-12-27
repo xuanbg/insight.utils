@@ -188,10 +188,14 @@ public final class StringOps extends KeyOps {
      * 对Key的值进行自增操作，并设置过期时间
      *
      * @param key 键
-     * @param ttl 过期时间(秒)
+     * @param ttl 过期时间(秒)，小于等于0时不设置过期时间
      * @return 自增后的值
      */
     public static Long increment(String key, long ttl) {
+        if (ttl <= 0) {
+            return redis().opsForValue().increment(key);
+        }
+
         return redis().execute(INCR_SCRIPT, List.of(key), ttl);
     }
 }

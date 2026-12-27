@@ -135,7 +135,7 @@ public final class HttpClient {
 
             return result;
         } catch (Exception e) {
-            throw new BusinessException(e.getMessage());
+            throw new BusinessException(e.getMessage(), e);
         } finally {
             HttpClientUtils.closeQuietly(response);
         }
@@ -177,7 +177,7 @@ public final class HttpClient {
 
             return execute(httpGet, resultEncode);
         } catch (Exception e) {
-            throw new BusinessException(e.getMessage());
+            throw new BusinessException(e.getMessage(), e);
         }
     }
 
@@ -224,7 +224,7 @@ public final class HttpClient {
 
             return execute(httpPost, resultEncode);
         } catch (Exception e) {
-            throw new BusinessException(e.getMessage());
+            throw new BusinessException(e.getMessage(), e);
         }
     }
 
@@ -270,7 +270,7 @@ public final class HttpClient {
 
             return execute(httpPost, resultEncode);
         } catch (Exception e) {
-            throw new BusinessException(e.getMessage());
+            throw new BusinessException(e.getMessage(), e);
         }
     }
 
@@ -337,7 +337,7 @@ public final class HttpClient {
 
             return execute(httpPost, resultEncode);
         } catch (Exception e) {
-            throw new BusinessException(e.getMessage());
+            throw new BusinessException(e.getMessage(), e);
         }
     }
 
@@ -363,7 +363,7 @@ public final class HttpClient {
 
             return EntityUtils.toByteArray(entity);
         } catch (IOException e) {
-            throw new BusinessException(e.getMessage());
+            throw new BusinessException(e.getMessage(), e);
         } finally {
             HttpClientUtils.closeQuietly(response);
         }
@@ -382,12 +382,23 @@ public final class HttpClient {
         }
 
         var sb = new StringBuilder(url);
+        var hasQuery = url.indexOf('?') >= 0;
         for (var e : param.entrySet()) {
             if (e.getValue() == null) {
                 continue;
             }
 
-            sb.append(sb.indexOf("?") < 0 ? "?" : "&").append(e.getKey()).append("=")
+            if (!hasQuery) {
+                sb.append('?');
+                hasQuery = true;
+            } else {
+                var last = sb.charAt(sb.length() - 1);
+                if (last != '?' && last != '&') {
+                    sb.append('&');
+                }
+            }
+
+            sb.append(e.getKey()).append("=")
                     .append(URLEncoder.encode(e.getValue().toString(), StandardCharsets.UTF_8));
         }
 

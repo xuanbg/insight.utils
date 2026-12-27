@@ -34,6 +34,8 @@ class IDValidatorTest {
         assertFalse(IDValidator.validate18Idcard("110105194912310020"));
         assertFalse(IDValidator.validate18Idcard("1101051949123100AX"));
         assertFalse(IDValidator.validate18Idcard("11010519491231002A"));
+        assertFalse(IDValidator.validate18Idcard("1101051949123100AX"));
+        assertFalse(IDValidator.validate18Idcard("11010519491231002 "));
     }
 
     @Test

@@ -53,7 +53,6 @@ public class UserBase extends BaseXo {
     /**
      * 第三方OpenId
      */
-    @JsonIgnore
     private List<OpenId> openIds;
 
     /**

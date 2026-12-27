@@ -32,6 +32,7 @@ class JsonTest {
 
     @Test
     void toPrettyJson() {
+        assertNull(Json.toPrettyJson(null));
         var json = Json.toPrettyJson(bean());
         assertTrue(json.contains("\n"));
         assertTrue(json.contains("\"name\" : \"n\""));

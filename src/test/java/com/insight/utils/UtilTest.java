@@ -107,6 +107,9 @@ class UtilTest {
             var value = Util.getRandom(5);
             assertTrue(value >= 0 && value <= 5);
         }
+
+        assertTrue(Util.getRandom(Integer.MAX_VALUE) >= 0);
+        assertThrows(IllegalArgumentException.class, () -> Util.getRandom(-1));
     }
 
     @Test
@@ -137,6 +140,8 @@ class UtilTest {
         assertEquals("壹元贰角整", Util.convertAmountToCn(120L, 0));
         assertEquals("壹元贰角", Util.convertAmountToCn(120L, 1));
         assertEquals("不支持万亿及更高金额", Util.convertAmountToCn(100_000_000_000_000L));
+        assertEquals("不支持万亿及更高金额", Util.convertAmountToCn(-100_000_000_000_000L));
+        assertEquals("不支持万亿及更高金额", Util.convertAmountToCn(Long.MIN_VALUE));
 
         assertEquals("壹元贰角叁分", Util.convertAmountToCn(new BigDecimal("1.23")));
         assertEquals("壹元整", Util.convertAmountToCn(new BigDecimal("1.00")));

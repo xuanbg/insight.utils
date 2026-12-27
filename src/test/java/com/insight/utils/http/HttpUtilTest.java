@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -82,6 +83,20 @@ class HttpUtilTest {
 
         assertTrue(result.getBody().contains("name=\"a\""));
         assertTrue(result.getBody().contains("b"));
+    }
+
+    @Test
+    void postRejectsUnsupportedContentTypeAndInvalidFormBody() {
+        var url = HttpTestServer.url("/echo");
+        assertThrows(com.insight.utils.pojo.base.BusinessException.class,
+                () -> HttpUtil.post(url, Map.of("a", "b"),
+                        Map.of("Content-Type", "text/plain"), Echo.class));
+        assertThrows(com.insight.utils.pojo.base.BusinessException.class,
+                () -> HttpUtil.post(url, "raw",
+                        Map.of("Content-Type", "application/x-www-form-urlencoded"), Echo.class));
+        assertThrows(com.insight.utils.pojo.base.BusinessException.class,
+                () -> HttpUtil.post(url, List.of("a"),
+                        Map.of("Content-Type", "multipart/form-data"), Echo.class));
     }
 
     @Test
