@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class UserTest {
 
     @Test
-    void sensitiveFieldsAreSerializedWriteOnly() {
+    void sensitiveFieldsRoundTripForRedisStorage() {
         var user = new User();
         user.setName("n");
         user.setPassword("p");
@@ -22,23 +22,32 @@ class UserTest {
         user.setUnionId("u");
         user.setOpenIds(List.of(new OpenId("app", "open")));
 
+        // 用户完整信息（含密码、UnionID、OpenId）需要序列化后保存到Redis
         var json = Json.toJson(user);
         assertTrue(json.contains("\"name\":\"n\""));
-        assertFalse(json.contains("password"));
-        assertFalse(json.contains("payPassword"));
-        assertFalse(json.contains("unionId"));
-        assertFalse(json.contains("openIds"));
+        assertTrue(json.contains("\"password\":\"p\""));
+        assertTrue(json.contains("\"payPassword\":\"pp\""));
+        assertTrue(json.contains("\"unionId\":\"u\""));
+        assertTrue(json.contains("\"openIds\":["));
 
-        var parsed = Json.toBean("""
-                {"name":"n","password":"p","payPassword":"pp","unionId":"u",
-                 "openIds":[{"appId":"app","openId":"open"}]}
-                """, User.class);
+        // 从Redis读取后应完整还原所有字段
+        var parsed = Json.toBean(json, User.class);
         assertEquals("n", parsed.getName());
         assertEquals("p", parsed.getPassword());
         assertEquals("pp", parsed.getPayPassword());
         assertEquals("u", parsed.getUnionId());
         assertEquals(1, parsed.getOpenIds().size());
         assertEquals("app", parsed.getOpenIds().get(0).getAppId());
+        assertEquals("open", parsed.getOpenIds().get(0).getOpenId());
+
+        var fromJson = Json.toBean("""
+                {"name":"n","password":"p","payPassword":"pp","unionId":"u",
+                 "openIds":[{"appId":"app","openId":"open"}]}
+                """, User.class);
+        assertEquals("p", fromJson.getPassword());
+        assertEquals("pp", fromJson.getPayPassword());
+        assertEquals("u", fromJson.getUnionId());
+        assertEquals(1, fromJson.getOpenIds().size());
     }
 
     @Test

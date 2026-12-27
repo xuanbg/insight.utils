@@ -223,7 +223,7 @@ public final class IDValidator {
      * @return 全部为数字返回true，否则返回false
      */
     private static boolean isDigital(String str) {
-        return str == null || !str.matches("^[0-9]+$");
+        return str != null && str.matches("^[0-9]+$");
     }
 
     /**
