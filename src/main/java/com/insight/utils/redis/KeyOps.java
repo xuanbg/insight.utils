@@ -2,7 +2,9 @@ package com.insight.utils.redis;
 
 import com.insight.utils.common.ContextHolder;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -75,5 +77,17 @@ public class KeyOps {
         } else {
             setExpire(key, expire + time, TimeUnit.SECONDS);
         }
+    }
+
+    /**
+     * 执行Redis脚本
+     *
+     * @param script 脚本
+     * @param keys   键
+     * @param args   参数
+     * @return 脚本执行结果
+     */
+    public static <T> T execute(DefaultRedisScript<T> script, List<String> keys, Object args) {
+        return REDIS.execute(script, keys, args);
     }
 }
