@@ -17,7 +17,7 @@ public class ZsetOps extends KeyOps {
      * @return SET
      */
     public static List<String> range(String key) {
-        return range(key, -1L);
+        return range(key,0L, -1L);
     }
 
     /**
@@ -28,7 +28,15 @@ public class ZsetOps extends KeyOps {
      * @return SET
      */
     public static List<String> range(String key, Long count) {
-        return range(key, 0L, count);
+        if (count == null || count == 0) {
+            return new ArrayList<>();
+        }
+
+        if (count < 0) {
+            return range(key, 0L, -1L);
+        }
+
+        return range(key, 0L, count - 1);
     }
 
     /**
@@ -51,7 +59,7 @@ public class ZsetOps extends KeyOps {
      * @return SET
      */
     public static List<String> reverseRange(String key) {
-        return reverseRange(key, -1L);
+        return reverseRange(key, 0L, -1L);
     }
 
     /**
@@ -62,7 +70,15 @@ public class ZsetOps extends KeyOps {
      * @return SET
      */
     public static List<String> reverseRange(String key, Long count) {
-        return reverseRange(key, 0L, count);
+        if (count == null || count == 0) {
+            return new ArrayList<>();
+        }
+
+        if (count < 0) {
+            return reverseRange(key, 0L, -1L);
+        }
+
+        return reverseRange(key, 0L, count - 1);
     }
 
     /**

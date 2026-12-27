@@ -1,6 +1,7 @@
 package com.insight.utils.excel;
 
 import com.insight.utils.DateTime;
+import com.insight.utils.Util;
 import com.insight.utils.pojo.base.BusinessException;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.*;
@@ -38,14 +39,14 @@ public class ExcelHelper {
     private final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     /**
+     * 工作簿
+     */
+    private final Workbook workbook;
+
+    /**
      * 文件扩展名
      */
     private String suffix;
-
-    /**
-     * 工作簿
-     */
-    private Workbook workbook;
 
     /**
      * 当前Sheet列标题
@@ -94,7 +95,11 @@ public class ExcelHelper {
      * @param file 输入Excel文件(.xls|.xlsx)的路径
      */
     public ExcelHelper(String file) throws IOException {
-        this(Files.newInputStream(Paths.get(file)));
+        try (var stream = Files.newInputStream(Paths.get(file))) {
+            workbook = WorkbookFactory.create(stream);
+        }
+
+        suffix = workbook instanceof HSSFWorkbook ? ".xls" : ".xlsx";
     }
 
     /**
@@ -103,7 +108,11 @@ public class ExcelHelper {
      * @param data 输入字节流
      */
     public ExcelHelper(byte[] data) throws IOException {
-        this(new ByteArrayInputStream(data));
+        try (var stream = new ByteArrayInputStream(data)) {
+            workbook = WorkbookFactory.create(stream);
+        }
+
+        suffix = workbook instanceof HSSFWorkbook ? ".xls" : ".xlsx";
     }
 
     /**
@@ -112,12 +121,8 @@ public class ExcelHelper {
      * @param stream 文件流
      */
     public ExcelHelper(InputStream stream) throws IOException {
-        var bytes = stream.readAllBytes();
-        try {
-            workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes));
-        } catch (Exception ex) {
-            workbook = new HSSFWorkbook(new ByteArrayInputStream(bytes));
-        }
+        workbook = WorkbookFactory.create(stream);
+        suffix = workbook instanceof HSSFWorkbook ? ".xls" : ".xlsx";
     }
 
     /**
@@ -240,6 +245,10 @@ public class ExcelHelper {
      * @return 文件名
      */
     public String exportFile(String dir, String fileName) throws IOException {
+        if (Util.isEmpty(fileName)) {
+            throw new BusinessException("文件名不可为空");
+        }
+
         if (workbook == null) {
             throw new BusinessException("工作簿不存在");
         }
@@ -423,7 +432,7 @@ public class ExcelHelper {
         }
 
         // 创建Sheet并生成标题行
-        var type = list.get(0).getClass();
+        var type = first.getClass();
         var sheet = createTitel(sheetName, type);
 
         // 根据字段类型设置单元格格式并生成数据

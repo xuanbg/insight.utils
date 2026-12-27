@@ -27,7 +27,7 @@ class ZsetOpsTest {
         when(TestRedis.ZSET.range("k", 0L, -1L)).thenReturn(values);
         assertEquals(List.of("a", "b"), ZsetOps.range("k"));
 
-        when(TestRedis.ZSET.range("k", 0L, 5L)).thenReturn(values);
+        when(TestRedis.ZSET.range("k", 0L, 4L)).thenReturn(values);
         assertEquals(List.of("a", "b"), ZsetOps.range("k", 5L));
 
         when(TestRedis.ZSET.range("k", 1L, 2L)).thenReturn(values);
@@ -46,7 +46,7 @@ class ZsetOpsTest {
         when(TestRedis.ZSET.reverseRange("k", 0L, -1L)).thenReturn(values);
         assertEquals(List.of("b", "a"), ZsetOps.reverseRange("k"));
 
-        when(TestRedis.ZSET.reverseRange("k", 0L, 5L)).thenReturn(values);
+        when(TestRedis.ZSET.reverseRange("k", 0L, 4L)).thenReturn(values);
         assertEquals(List.of("b", "a"), ZsetOps.reverseRange("k", 5L));
 
         when(TestRedis.ZSET.reverseRange("k", 1L, 2L)).thenReturn(values);
