@@ -3,14 +3,13 @@ package com.insight.utils.redis;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.types.Expiration;
 
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -30,7 +29,7 @@ class LockHandlerTest {
     @Test
     void tryLockOverloads() {
         var param = new LockParam("k");
-        when(TestRedis.VALUE.setIfAbsent(any(), any(), anyLong(), any(TimeUnit.class))).thenReturn(true);
+        when(TestRedis.VALUE.setIfAbsent(any(), any(), any(Expiration.class))).thenReturn(true);
 
         assertTrue(handler.tryLock(param));
         assertTrue(handler.tryLock(param, 1000));

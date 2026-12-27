@@ -2,6 +2,7 @@ package com.insight.utils.redis;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.redis.core.types.Expiration;
 
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -48,13 +49,13 @@ class StringOpsTest {
         verify(TestRedis.VALUE).set("k", "{\"a\":1}");
 
         StringOps.set("k", "v", 10L);
-        verify(TestRedis.VALUE).set("k", "v", 10L, TimeUnit.SECONDS);
+        verify(TestRedis.VALUE).set("k", "v", Expiration.from(10L, TimeUnit.SECONDS));
 
         StringOps.set("k", "v", 0L);
         verify(TestRedis.VALUE, org.mockito.Mockito.times(2)).set("k", "v");
 
         StringOps.set("k", "v", 5L, TimeUnit.MINUTES);
-        verify(TestRedis.VALUE).set("k", "v", 5L, TimeUnit.MINUTES);
+        verify(TestRedis.VALUE).set("k", "v", Expiration.from(5L, TimeUnit.MINUTES));
     }
 
     @Test
@@ -65,10 +66,12 @@ class StringOpsTest {
         when(TestRedis.VALUE.setIfAbsent("k", "v")).thenReturn(null);
         assertFalse(StringOps.setIfAbsent("k", "v"));
 
-        when(TestRedis.VALUE.setIfAbsent("k", "v", 10, TimeUnit.SECONDS)).thenReturn(true);
+        when(TestRedis.VALUE.setIfAbsent("k", "v", Expiration.from(10, TimeUnit.SECONDS)))
+                .thenReturn(true);
         assertTrue(StringOps.setIfAbsent("k", "v", 10));
 
-        when(TestRedis.VALUE.setIfAbsent("k", "v", 5, TimeUnit.MINUTES)).thenReturn(false);
+        when(TestRedis.VALUE.setIfAbsent("k", "v", Expiration.from(5, TimeUnit.MINUTES)))
+                .thenReturn(false);
         assertFalse(StringOps.setIfAbsent("k", "v", 5, TimeUnit.MINUTES));
 
         when(TestRedis.VALUE.setIfAbsent("k", "v")).thenReturn(true);
@@ -84,10 +87,12 @@ class StringOpsTest {
         when(TestRedis.VALUE.setIfPresent("k", "v")).thenReturn(null);
         assertFalse(StringOps.setIfPresent("k", "v"));
 
-        when(TestRedis.VALUE.setIfPresent("k", "v", 10, TimeUnit.SECONDS)).thenReturn(true);
+        when(TestRedis.VALUE.setIfPresent("k", "v", Expiration.from(10, TimeUnit.SECONDS)))
+                .thenReturn(true);
         assertTrue(StringOps.setIfPresent("k", "v", 10));
 
-        when(TestRedis.VALUE.setIfPresent("k", "v", 5, TimeUnit.MINUTES)).thenReturn(false);
+        when(TestRedis.VALUE.setIfPresent("k", "v", Expiration.from(5, TimeUnit.MINUTES)))
+                .thenReturn(false);
         assertFalse(StringOps.setIfPresent("k", "v", 5, TimeUnit.MINUTES));
 
         when(TestRedis.VALUE.setIfPresent("k", "v")).thenReturn(true);
