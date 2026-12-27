@@ -2,8 +2,8 @@ package com.insight.utils;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
-import java.util.Calendar;
-import java.util.Date;
+import java.time.DateTimeException;
+import java.time.LocalDate;
 
 /**
  * @author duxl
@@ -50,7 +50,7 @@ public final class IDValidator {
      * @return 合法返回true，否则返回false
      */
     public static boolean isValidIdcard(String idcard) {
-        if (idcard == null || "".equals(idcard)) {
+        if (idcard == null || idcard.isEmpty()) {
             return false;
         }
 
@@ -76,23 +76,23 @@ public final class IDValidator {
             return false;
         }
 
-        String idcard17 = idcard.substring(0, 17);
+        var idcard17 = idcard.substring(0, 17);
         if (isDigital(idcard17)) {
             return false;
         }
 
         // 校验省份
-        String provinceid = idcard.substring(0, 2);
+        var provinceid = idcard.substring(0, 2);
         if (checkProvinceid(provinceid)) {
             return false;
         }
 
         // 校验出生日期
-        String birthday = idcard.substring(6, 14);
-        SimpleDateFormat sdf = new SimpleDateFormat("yyyyMMdd");
+        var birthday = idcard.substring(6, 14);
+        var sdf = new SimpleDateFormat("yyyyMMdd");
         try {
-            Date birthDate = sdf.parse(birthday);
-            String tmpDate = sdf.format(birthDate);
+            var birthDate = sdf.parse(birthday);
+            var tmpDate = sdf.format(birthDate);
             if (!tmpDate.equals(birthday)) {
                 return false;
             }
@@ -101,13 +101,13 @@ public final class IDValidator {
         }
 
         // 获取第18位
-        String idcard18Code = idcard.substring(17, 18);
-        char[] c = idcard17.toCharArray();
-        int[] bit = converCharToInt(c);
-        int sum17 = getPowerSum(bit);
+        var idcard18Code = idcard.substring(17, 18);
+        var c = idcard17.toCharArray();
+        var bit = converCharToInt(c);
+        var sum17 = getPowerSum(bit);
 
         // 将和值与11取模得到余数进行校验码判断
-        String checkCode = getCheckCodeBySum(sum17);
+        var checkCode = getCheckCodeBySum(sum17);
         if (null == checkCode) {
             return false;
         }
@@ -137,20 +137,14 @@ public final class IDValidator {
         }
 
         // 校验省份
-        String provinceid = idcard.substring(0, 2);
+        var provinceid = idcard.substring(0, 2);
         if (checkProvinceid(provinceid)) {
             return false;
         }
 
-        String birthday = idcard.substring(6, 12);
-        SimpleDateFormat sdf = new SimpleDateFormat("yyMMdd");
         try {
-            Date birthDate = sdf.parse(birthday);
-            String tmpDate = sdf.format(birthDate);
-            if (!tmpDate.equals(birthday)) {
-                return false;
-            }
-        } catch (ParseException e) {
+            parse15Birthday(idcard);
+        } catch (NumberFormatException | DateTimeException e) {
             return false;
         }
 
@@ -177,35 +171,25 @@ public final class IDValidator {
         }
 
         // 校验省份
-        String provinceid = idcard.substring(0, 2);
+        var provinceid = idcard.substring(0, 2);
         if (checkProvinceid(provinceid)) {
             return null;
         }
 
-        String birthday = idcard.substring(6, 12);
-        SimpleDateFormat sdf = new SimpleDateFormat("yyMMdd");
-        Date birthdate;
+        LocalDate birthday;
         try {
-            birthdate = sdf.parse(birthday);
-            String tmpDate = sdf.format(birthdate);
-            if (!tmpDate.equals(birthday)) {
-                return null;
-            }
-
-        } catch (ParseException e1) {
+            birthday = parse15Birthday(idcard);
+        } catch (NumberFormatException | DateTimeException e) {
             return null;
         }
 
-        Calendar cday = Calendar.getInstance();
-        cday.setTime(birthdate);
-        String year = String.valueOf(cday.get(Calendar.YEAR));
-        String idcard17 = idcard.substring(0, 6) + year + idcard.substring(8);
-        char[] c = idcard17.toCharArray();
+        var idcard17 = idcard.substring(0, 6) + birthday.getYear() + idcard.substring(8);
+        var c = idcard17.toCharArray();
         String checkCode;
 
         // 将字符数组转为整型数组
-        int[] bit = converCharToInt(c);
-        int sum17 = getPowerSum(bit);
+        var bit = converCharToInt(c);
+        var sum17 = getPowerSum(bit);
 
         // 获取和值与11取模得到余数进行校验码
         checkCode = getCheckCodeBySum(sum17);
@@ -227,7 +211,7 @@ public final class IDValidator {
      * @return 合法返回TRUE，否则返回FALSE
      */
     private static boolean checkProvinceid(String provinceid) {
-        for (String id : cityCode) {
+        for (var id : cityCode) {
             if (id.equals(provinceid)) {
                 return false;
             }
@@ -252,14 +236,14 @@ public final class IDValidator {
      * @return 校验码
      */
     private static int getPowerSum(int[] bit) {
-        int sum = 0;
+        var sum = 0;
 
         if (power.length != bit.length) {
             return sum;
         }
 
-        for (int i = 0; i < bit.length; i++) {
-            for (int j = 0; j < power.length; j++) {
+        for (var i = 0; i < bit.length; i++) {
+            for (var j = 0; j < power.length; j++) {
                 if (i == j) {
                     sum = sum + bit[i] * power[j];
                 }
@@ -301,11 +285,25 @@ public final class IDValidator {
      * @return 整型数组
      */
     private static int[] converCharToInt(char[] c) throws NumberFormatException {
-        int[] a = new int[c.length];
-        int k = 0;
-        for (char temp : c) {
+        var a = new int[c.length];
+        var k = 0;
+        for (var temp : c) {
             a[k++] = Integer.parseInt(String.valueOf(temp));
         }
         return a;
+    }
+
+    /**
+     * 15位身份证号码解析出生日期
+     *
+     * @param idcard 15位身份证号
+     * @return LocalDate
+     */
+    private static LocalDate parse15Birthday(String idcard) {
+        var year = 1900 + Integer.parseInt(idcard.substring(6, 8));
+        var month = Integer.parseInt(idcard.substring(8, 10));
+        var day = Integer.parseInt(idcard.substring(10, 12));
+
+        return LocalDate.of(year, month, day);
     }
 }

@@ -136,7 +136,7 @@ public class RedisConfig {
 }
 ```
 
-> `StringOps`、`HashOps`、`SetOps`、`ZsetOps`、`LockHandler`、`Generator` 的静态字段在类加载时通过 `ContextHolder` 获取 Bean，请确保在 Spring 容器就绪后再使用这些工具。
+> `StringOps`、`HashOps`、`SetOps`、`ZsetOps`、`LockHandler` 的静态字段在类加载时通过 `ContextHolder` 获取 Bean，请确保在 Spring 容器就绪后再使用这些工具。`Generator` 为 Spring 组件，请在业务代码中注入使用。
 
 ### 4.3 雪花 ID
 
@@ -816,14 +816,29 @@ lockHandler.getLock(param, 3000, 100, 30000);
 
 ### 12.7 流水号 Generator
 
-```java
-// 默认加密流水号
-String code = Generator.newCode("yyyyMMdd#4", "ORDER");
-// 例：202612120001 的混淆结果
+`Generator` 是 Spring 组件，需通过构造器或字段注入后使用：
 
-// 不加密流水号
-String code2 = Generator.newCode("yyyyMMdd#6", "ORDER", false);
-// 例：20261212000001
+```java
+@Service
+public class OrderService {
+    private final Generator generator;
+
+    public OrderService(Generator generator) {
+        this.generator = generator;
+    }
+
+    public String createCode() {
+        // 默认加密流水号
+        String code = generator.newCode("yyyyMMdd#4", "ORDER");
+        // 例：202612120001 的混淆结果
+
+        // 不加密流水号
+        String code2 = generator.newCode("yyyyMMdd#6", "ORDER", false);
+        // 例：20261212000001
+
+        return code;
+    }
+}
 ```
 
 格式说明：
@@ -833,7 +848,7 @@ String code2 = Generator.newCode("yyyyMMdd#6", "ORDER", false);
 - `group` 用于区分不同业务序列
 - `isEncrypt` 默认 `true`，会对流水号做混淆
 
-> 格式非法时返回错误提示字符串；获取锁失败时返回 `null`。
+> 格式非法或获取锁失败时抛出 `BusinessException`。
 > 流水号计数器存储在 Redis 的 `CodeGroup:{group}` 中，混淆映射存储在 `Config:GarbleSet`。
 
 ---
@@ -1092,8 +1107,9 @@ search.setOrderBy("createTime desc");
    - 因此 `Json.toBase64(String)` 编码的是原始字符串，不是 JSON 字符串字面量。
 
 3. **Redis 工具依赖 Spring 上下文**
-   - `KeyOps`、`StringOps`、`HashOps`、`SetOps`、`ZsetOps`、`LockHandler`、`Generator` 的静态字段在类加载时获取 Bean。
+   - `KeyOps`、`StringOps`、`HashOps`、`SetOps`、`ZsetOps`、`LockHandler` 的静态字段在类加载时获取 Bean。
    - 请勿在 Spring 容器初始化完成前调用这些工具。
+   - `Generator` 已改为 Spring 组件，请在构造函数中注入后使用。
 
 4. **AES 密钥格式**
    - `AesEncryptor` 构造参数是无参环境变量 `AES_KEY` 或显式 Base64 字符串。
