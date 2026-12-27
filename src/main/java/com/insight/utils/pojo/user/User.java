@@ -13,11 +13,6 @@ import java.time.LocalDateTime;
 public class User extends UserBase {
 
     /**
-     * 登录账号
-     */
-    private String account;
-
-    /**
      * 登录密码
      */
     @JsonIgnore
@@ -64,14 +59,6 @@ public class User extends UserBase {
      * 创建时间
      */
     private LocalDateTime createdTime;
-
-    public String getAccount() {
-        return Util.isEmpty(account) ? null : account;
-    }
-
-    public void setAccount(String account) {
-        this.account = account;
-    }
 
     public String getPassword() {
         return Util.isEmpty(password) ? null : password;

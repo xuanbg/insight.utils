@@ -12,7 +12,6 @@ import java.util.Objects;
  */
 public class File extends Folder {
 
-    private String name;
     /**
      * 文件名
      */
@@ -122,6 +121,11 @@ public class File extends Folder {
 
         if (path != null) {
             return path;
+        }
+
+        var fullName = getFullName();
+        if (ownerId == null || Util.isEmpty(fullName)) {
+            return null;
         }
 
         return ownerId + switch (getType()) {
