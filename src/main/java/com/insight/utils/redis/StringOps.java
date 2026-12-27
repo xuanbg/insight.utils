@@ -1,6 +1,7 @@
 package com.insight.utils.redis;
 
 import com.insight.utils.Json;
+import org.springframework.data.redis.core.types.Expiration;
 
 import java.util.concurrent.TimeUnit;
 
@@ -75,7 +76,7 @@ public final class StringOps extends KeyOps {
         if (time == null || time <= 0) {
             redis().opsForValue().set(key, json);
         } else {
-            redis().opsForValue().set(key, json, time, unit);
+            redis().opsForValue().set(key, json, Expiration.from(time, unit));
         }
     }
 
@@ -118,7 +119,7 @@ public final class StringOps extends KeyOps {
             return absent != null && absent;
         }
 
-        var absent = redis().opsForValue().setIfAbsent(key, json, timeout, unit);
+        var absent = redis().opsForValue().setIfAbsent(key, json, Expiration.from(timeout, unit));
         return absent != null && absent;
     }
 
@@ -161,7 +162,7 @@ public final class StringOps extends KeyOps {
             return present != null && present;
         }
 
-        var absent = redis().opsForValue().setIfPresent(key, json, timeout, unit);
+        var absent = redis().opsForValue().setIfPresent(key, json, Expiration.from(timeout, unit));
         return absent != null && absent;
     }
 

@@ -4,6 +4,7 @@ import com.insight.utils.common.ContextHolder;
 import com.insight.utils.pojo.base.BusinessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.types.Expiration;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -77,7 +78,7 @@ public class KeyOps {
         if (time == 0) {
             delete(key);
         } else {
-            redis().expire(key, time, unit);
+            redis().expire(key, Expiration.from(time, unit));
         }
     }
 

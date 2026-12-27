@@ -3,10 +3,10 @@ package com.insight.utils.redis;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.types.Expiration;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
-import java.util.concurrent.TimeUnit;
 
 import static com.insight.utils.redis.KeyOps.redis;
 
@@ -59,7 +59,7 @@ public class LockHandler {
         var deadline = System.currentTimeMillis() + timeout;
         try {
             while (true) {
-                var ok = redis().opsForValue().setIfAbsent(key, value, expire, TimeUnit.MILLISECONDS);
+                var ok = redis().opsForValue().setIfAbsent(key, value, Expiration.milliseconds(expire));
                 if (ok != null && ok) {
                     return true;
                 }
