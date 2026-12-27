@@ -3,6 +3,7 @@ package com.insight.utils.redis;
 import com.insight.utils.Json;
 import com.insight.utils.Util;
 import com.insight.utils.common.ContextHolder;
+import com.insight.utils.pojo.base.BusinessException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -10,6 +11,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Pattern;
 
 /**
  * @author duxl
@@ -18,10 +20,12 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class Generator {
     private static final Logger logger = LoggerFactory.getLogger(Generator.class);
-    private static final LockHandler LOCK = ContextHolder.getContext().getBean(LockHandler.class);
+    private static final Pattern CODE_TOKEN = Pattern.compile("#([2-8])(?!\\d)");
+    private static final LockHandler LOCK;
     private static final Map<String, Object> SET;
 
     static {
+        LOCK = ContextHolder.getContext().getBean(LockHandler.class);
         var val = StringOps.get("Config:GarbleSet");
         Map<String, Object> set = null;
         if (val != null && !val.isEmpty()) {
@@ -72,80 +76,65 @@ public final class Generator {
      * @return 编码
      */
     public static String newCode(String format, String group, Boolean isEncrypt) {
-        if (group == null) {
-            return "分组不能为空！";
+        if (Util.isEmpty(group)) {
+            throw new BusinessException("分组不能为空！");
         }
 
-        if (format == null) {
-            return "编码格式不正确！";
+        if (Util.isEmpty(format)) {
+            throw new BusinessException("编码格式不正确！");
         }
 
-        var index = format.indexOf("#");
-        if (index < 0) {
-            return "编码格式不正确！需要有流水号段，例如：#4";
+        var matcher = CODE_TOKEN.matcher(format);
+        if (!matcher.find()
+                || format.indexOf('#') != matcher.start()
+                || format.indexOf('#', matcher.end()) >= 0) {
+            throw new BusinessException("编码格式不正确！需要有且仅有一个 2-8 位流水号段，例如：#4");
         }
 
-        if (index + 1 >= format.length()) {
-            return "编码格式不正确！流水号位必须为数字";
-        }
+        int len = Integer.parseInt(matcher.group(1));
 
-        var lengthChar = format.charAt(index + 1);
-        if (!Character.isDigit(lengthChar)) {
-            return "编码格式不正确！流水号位必须为数字";
-        }
-
-        var length = format.substring(index + 1, index + 2);
-        var len = Integer.parseInt(length);
-        if (len < 2 || len > 8) {
-            return "编码格式不正确！流水号只允许2-8位";
-        }
-
-        // 格式化日期
         format = replace(format);
         group = replace(group);
 
-        // 获取分布式锁
         var param = new LockParam(group);
         if (!LOCK.tryLock(param)) {
-            return null;
+            throw new BusinessException("获取流水号锁失败");
         }
 
-        // 获取流水号,如流水号不存在,则生成流水号(加密方式初始为随机数,非加密方式初始为1)
         try {
-            int no;
+            long max = (long) Math.pow(10, len);
+            long no;
             var key = "CodeGroup:" + group;
             var val = StringOps.get(key);
+
             if (val == null || val.isEmpty()) {
-                if (Boolean.TRUE.equals(isEncrypt)) {
-                    var max = (int) Math.pow(10, len);
-                    no = ThreadLocalRandom.current().nextInt(max);
-                } else {
-                    no = 1;
-                }
+                no = Boolean.TRUE.equals(isEncrypt)
+                        ? ThreadLocalRandom.current().nextLong(max)
+                        : 1L;
             } else {
                 try {
-                    no = Integer.parseInt(val) + 1;
+                    no = Long.parseLong(val) + 1;
                 } catch (NumberFormatException e) {
                     logger.warn("流水号值非法，重新从1开始: {}", val);
-                    no = 1;
+                    no = 1L;
                 }
+            }
+
+            if (no >= max) {
+                throw new BusinessException("流水号已用尽: " + key);
             }
 
             StringOps.set(key, no);
 
-            var code = Util.flushLeft(no, len);
-            var l = code.length();
-            if (l > len) {
-                code = code.substring(l - len);
-            }
-
+            var code = String.format("%0" + len + "d", no);
             if (Boolean.TRUE.equals(isEncrypt)) {
                 for (var i = 1; i < len; i++) {
                     code = garble(code);
                 }
             }
 
-            return format.replace("#" + len, code);
+            return format.replaceFirst(Pattern.quote("#" + len),
+                    java.util.regex.Matcher.quoteReplacement(code));
         } finally {
             try {
                 LOCK.releaseLock(param);

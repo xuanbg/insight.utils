@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 import java.util.Collections;
 import java.util.concurrent.TimeUnit;
 
-import static com.insight.utils.redis.KeyOps.REDIS;
+import static com.insight.utils.redis.KeyOps.redis;
 
 /**
  * @author duxl
@@ -17,20 +17,20 @@ import static com.insight.utils.redis.KeyOps.REDIS;
  */
 @Component
 public class LockHandler {
-    private static final Logger logger = LoggerFactory.getLogger(LockHandler.class);
+    private final Logger logger = LoggerFactory.getLogger(LockHandler.class);
 
     /**
      * 单个业务持有锁的时间30s,防止死锁
      */
-    private final static int LOCK_EXPIRE = 30 * 1000;
+    private final int LOCK_EXPIRE = 30 * 1000;
     /**
      * 默认100ms尝试一次
      */
-    private final static int LOCK_TRY_INTERVAL = 100;
+    private final int LOCK_TRY_INTERVAL = 100;
     /**
      * 默认尝试3s
      */
-    private final static int LOCK_TRY_TIMEOUT = 3 * 1000;
+    private final int LOCK_TRY_TIMEOUT = 3 * 1000;
 
     /**
      * 操作redis获取全局锁
@@ -41,7 +41,15 @@ public class LockHandler {
      * @param expire      锁过期时间(毫秒)
      * @return true 获取成功，false获取失败
      */
-    public boolean getLock(LockParam param, int timeout, int tryInterval, int expire) {
+    private boolean getLock(LockParam param, int timeout, int tryInterval, int expire) {
+        if (param == null || param.getKey() == null || param.getKey().isEmpty()) {
+            return false;
+        }
+
+        if (timeout < 0 || tryInterval <= 0 || expire <= 0) {
+            throw new IllegalArgumentException("锁超时时间、重试间隔和过期时间必须合法");
+        }
+
         var key = "Lock:" + param.getKey();
         var value = param.getValue();
         if (value == null || value.isEmpty()) {
@@ -51,7 +59,7 @@ public class LockHandler {
         var deadline = System.currentTimeMillis() + timeout;
         try {
             while (true) {
-                var ok = REDIS.opsForValue().setIfAbsent(key, value, expire, TimeUnit.MILLISECONDS);
+                var ok = redis().opsForValue().setIfAbsent(key, value, expire, TimeUnit.MILLISECONDS);
                 if (ok != null && ok) {
                     return true;
                 }
@@ -119,7 +127,7 @@ public class LockHandler {
      */
     public void releaseLock(LockParam param) {
         String key = "Lock:" + param.getKey();
-        REDIS.execute(UNLOCK, Collections.singletonList(key), param.getValue());
+        redis().execute(UNLOCK, Collections.singletonList(key), param.getValue());
     }
 
     /**

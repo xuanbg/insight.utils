@@ -17,7 +17,7 @@ public class SetOps extends KeyOps{
      * @return Value
      */
     public static List<String> members(String key) {
-        var val = REDIS.opsForSet().members(key);
+        var val = redis().opsForSet().members(key);
         return val == null ? new ArrayList<>() : new ArrayList<>(val);
     }
 
@@ -28,7 +28,7 @@ public class SetOps extends KeyOps{
      * @param value 值
      */
     public static void add(String key, String value) {
-        REDIS.opsForSet().add(key, value);
+        redis().opsForSet().add(key, value);
     }
 
     /**
@@ -39,6 +39,6 @@ public class SetOps extends KeyOps{
      * @return Set成员数
      */
     public static Long remove(String key, String value) {
-        return REDIS.opsForSet().remove(key, value);
+        return redis().opsForSet().remove(key, value);
     }
 }

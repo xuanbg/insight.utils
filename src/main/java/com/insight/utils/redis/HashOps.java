@@ -3,9 +3,7 @@ package com.insight.utils.redis;
 import com.insight.utils.Json;
 import com.insight.utils.pojo.base.BusinessException;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * @author 宣炳刚
@@ -15,7 +13,7 @@ import java.util.Map;
 public class HashOps extends KeyOps {
 
     /**
-     * Redis中是否存在指定键和字段
+     * redis中是否存在指定键和字段
      *
      * @param key   键
      * @param field 字段名称
@@ -26,7 +24,7 @@ public class HashOps extends KeyOps {
             throw new BusinessException("field 不能为空");
         }
 
-        return REDIS.opsForHash().hasKey(key, field.toString());
+        return redis().opsForHash().hasKey(key, field.toString());
     }
 
     /**
@@ -41,7 +39,7 @@ public class HashOps extends KeyOps {
             throw new BusinessException("field 不能为空");
         }
 
-        var val = REDIS.opsForHash().get(key, field.toString());
+        var val = redis().opsForHash().get(key, field.toString());
         return val == null ? null : val.toString();
     }
 
@@ -58,7 +56,7 @@ public class HashOps extends KeyOps {
             throw new BusinessException("field 不能为空");
         }
 
-        var val = REDIS.opsForHash().get(key, field.toString());
+        var val = redis().opsForHash().get(key, field.toString());
         if (val == null) {
             return null;
         }
@@ -73,7 +71,7 @@ public class HashOps extends KeyOps {
      * @return Value
      */
     public static Map<Object, Object> entries(String key) {
-        return REDIS.opsForHash().entries(key);
+        return redis().opsForHash().entries(key);
     }
 
     /**
@@ -85,43 +83,63 @@ public class HashOps extends KeyOps {
      * @return Value
      */
     public static <T> T entries(String key, Class<T> type) {
-        return Json.toBean(entries(key), type);
+        var raw = entries(key);
+        if (raw == null || raw.isEmpty()) {
+            return Json.toBean("{}", type);
+        }
+
+        var decoded = new LinkedHashMap<String, Object>(raw.size());
+        raw.forEach((k, v) -> decoded.put(String.valueOf(k), decodeHashValue(v)));
+        return Json.toBean(decoded, type);
     }
 
     /**
-     * 从Redis读取指定键下的全部字段名
+     * 从redis读取指定键下的全部字段名
      *
      * @param key 键
      * @return Keys
      */
     public static List<String> keys(String key) {
-        var val = REDIS.opsForHash().keys(key);
+        var val = redis().opsForHash().keys(key);
         return Json.toList(val, String.class);
     }
 
     /**
-     * 从Redis读取指定键下的全部值
+     * 从redis读取指定键下的全部值
      *
      * @param key 键
      * @return Value
      */
     public static List<Object> values(String key) {
-        return REDIS.opsForHash().values(key);
+        return redis().opsForHash().values(key);
     }
 
     /**
-     * 从Redis读取指定键下的全部值为指定类型的对象集合
+     * 从redis读取指定键下的全部值为指定类型的对象集合
      *
      * @param key  键
      * @param type 指定的类型
      * @return Value
      */
     public static <T> List<T> values(String key, Class<T> type) {
-        return Json.toList(REDIS.opsForHash().values(key), type);
+        var raw = redis().opsForHash().values(key);
+        if (raw == null || raw.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        var list = new ArrayList<T>(raw.size());
+        for (var value : raw) {
+            if (value == null) {
+                continue;
+            }
+            list.add(value instanceof String s ? Json.toBean(s, type) : Json.toBean(value, type));
+        }
+
+        return list;
     }
 
     /**
-     * 以Hash方式保存数据到Redis
+     * 以Hash方式保存数据到redis
      *
      * @param key   键
      * @param field 字段名称
@@ -132,11 +150,11 @@ public class HashOps extends KeyOps {
             throw new BusinessException("field 不能为空");
         }
 
-        REDIS.opsForHash().put(key, field.toString(), Json.toJson(value));
+        redis().opsForHash().put(key, field.toString(), Json.toJson(value));
     }
 
     /**
-     * 以Hash方式保存数据到Redis
+     * 以Hash方式保存数据到redis
      *
      * @param key 键
      * @param obj 对象
@@ -154,7 +172,7 @@ public class HashOps extends KeyOps {
             }
         });
 
-        REDIS.opsForHash().putAll(key, values);
+        redis().opsForHash().putAll(key, values);
     }
 
     /**
@@ -168,6 +186,23 @@ public class HashOps extends KeyOps {
             throw new BusinessException("field 不能为空");
         }
 
-        REDIS.opsForHash().delete(key, field.toString());
+        redis().opsForHash().delete(key, field.toString());
+    }
+
+    /**
+     * 解码Hash值
+     *
+     * @param value 值
+     * @return 解码后的值
+     */
+    private static Object decodeHashValue(Object value) {
+        if (!(value instanceof String s)) {
+            return value;
+        }
+
+        var text = s.stripLeading();
+        return text.startsWith("{") || text.startsWith("[")
+                ? Json.toBean(s, Object.class)
+                : s;
     }
 }

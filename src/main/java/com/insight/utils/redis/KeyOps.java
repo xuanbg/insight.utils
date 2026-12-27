@@ -1,6 +1,7 @@
 package com.insight.utils.redis;
 
 import com.insight.utils.common.ContextHolder;
+import com.insight.utils.pojo.base.BusinessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 
@@ -13,7 +14,27 @@ import java.util.concurrent.TimeUnit;
  * @remark Redis Key Ops
  */
 public class KeyOps {
-    protected static final StringRedisTemplate REDIS = ContextHolder.getContext().getBean(StringRedisTemplate.class);
+    private static volatile StringRedisTemplate redis;
+
+    protected static StringRedisTemplate redis() {
+        var current = redis;
+        if (current == null) {
+            synchronized (KeyOps.class) {
+                current = redis;
+                if (current == null) {
+                    var context = ContextHolder.getContext();
+                    if (context == null) {
+                        throw new BusinessException("Spring ApplicationContext 尚未初始化");
+                    }
+
+                    current = context.getBean(StringRedisTemplate.class);
+                    redis = current;
+                }
+            }
+        }
+
+        return current;
+    }
 
     /**
      * Redis中是否存在指定键
@@ -22,7 +43,7 @@ public class KeyOps {
      * @return 是否存在指定键
      */
     public static Boolean hasKey(String key) {
-        return REDIS.hasKey(key);
+        return redis().hasKey(key);
     }
 
     /**
@@ -31,7 +52,7 @@ public class KeyOps {
      * @param key 键
      */
     public static void delete(String key) {
-        REDIS.delete(key);
+        redis().delete(key);
     }
 
     /**
@@ -41,7 +62,7 @@ public class KeyOps {
      * @return 过期时间
      */
     public static long getExpire(String key) {
-        var expire = REDIS.getExpire(key);
+        var expire = redis().getExpire(key);
         return expire == null ? -2L : expire;
     }
 
@@ -56,7 +77,7 @@ public class KeyOps {
         if (time == 0) {
             delete(key);
         } else {
-            REDIS.expire(key, time, unit);
+            redis().expire(key, time, unit);
         }
     }
 
@@ -87,7 +108,7 @@ public class KeyOps {
      * @param args   参数
      * @return 脚本执行结果
      */
-    public static <T> T execute(DefaultRedisScript<T> script, List<String> keys, Object args) {
-        return REDIS.execute(script, keys, args);
+    public static <T> T execute(DefaultRedisScript<T> script, List<String> keys, Object... args) {
+        return redis().execute(script, keys, args);
     }
 }

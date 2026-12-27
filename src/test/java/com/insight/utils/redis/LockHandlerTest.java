@@ -28,43 +28,6 @@ class LockHandlerTest {
     }
 
     @Test
-    void getLockWithoutValue() {
-        var param = new LockParam("k");
-        param.setValue(null);
-        assertFalse(handler.getLock(param, 0, 1, 1000));
-
-        param.setValue("");
-        assertFalse(handler.getLock(param, 0, 1, 1000));
-    }
-
-    @Test
-    void getLockSuccess() {
-        var param = new LockParam("k");
-        when(TestRedis.VALUE.setIfAbsent("Lock:k", param.getValue(), 1000L, TimeUnit.MILLISECONDS))
-                .thenReturn(true);
-
-        assertTrue(handler.getLock(param, 0, 1, 1000));
-    }
-
-    @Test
-    void getLockTimeout() {
-        var param = new LockParam("k");
-        when(TestRedis.VALUE.setIfAbsent("Lock:k", param.getValue(), 1000L, TimeUnit.MILLISECONDS))
-                .thenReturn(false);
-
-        assertFalse(handler.getLock(param, 0, 1, 1000));
-    }
-
-    @Test
-    void getLockException() {
-        var param = new LockParam("k");
-        when(TestRedis.VALUE.setIfAbsent("Lock:k", param.getValue(), 1000L, TimeUnit.MILLISECONDS))
-                .thenThrow(new RuntimeException("boom"));
-
-        assertFalse(handler.getLock(param, 0, 1, 1000));
-    }
-
-    @Test
     void tryLockOverloads() {
         var param = new LockParam("k");
         when(TestRedis.VALUE.setIfAbsent(any(), any(), anyLong(), any(TimeUnit.class))).thenReturn(true);
