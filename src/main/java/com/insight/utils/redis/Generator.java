@@ -2,28 +2,52 @@ package com.insight.utils.redis;
 
 import com.insight.utils.Json;
 import com.insight.utils.Util;
-import com.insight.utils.common.ContextHolder;
+import com.insight.utils.pojo.base.BusinessException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Pattern;
 
 /**
  * @author duxl
  * @date 2017年8月22日
  * @remark 常用Generator
  */
-public final class Generator {
+@Component
+public class Generator {
     private static final Logger logger = LoggerFactory.getLogger(Generator.class);
-    private static final LockHandler LOCK = ContextHolder.getContext().getBean(LockHandler.class);
-    private static final Map<String, Object> SET;
+    private static final Pattern CODE_TOKEN = Pattern.compile("#([2-8])(?!\\d)");
 
-    static {
-        var val = StringOps.get("Config:GarbleSet");
+    private final StringRedisTemplate redis;
+    private final LockHandler lockHandler;
+    private final Map<String, Object> garbleSet;
+
+    /**
+     * 构造方法,初始化锁处理器和乱序码集合
+     *
+     * @param redis       StringRedisTemplate
+     * @param lockHandler 分布式锁处理器
+     */
+    public Generator(StringRedisTemplate redis, LockHandler lockHandler) {
+        this.redis = redis;
+        this.lockHandler = lockHandler;
+        this.garbleSet = loadGarbleSet();
+    }
+
+    /**
+     * 从Redis加载乱序码集合,无效时重新生成
+     *
+     * @return 乱序码集合
+     */
+    private Map<String, Object> loadGarbleSet() {
         Map<String, Object> set = null;
+        var val = redis.opsForValue().get("Config:GarbleSet");
         if (val != null && !val.isEmpty()) {
             try {
                 set = Json.toMap(val);
@@ -32,24 +56,55 @@ public final class Generator {
             }
         }
 
-        if (set == null || set.isEmpty()) {
-            List<String> list = new ArrayList<>();
-            for (var i = 0; i < 100; i++) {
-                list.add(Util.flushLeft(i, 2));
-            }
-
-            var random = new Random();
-            set = new HashMap<>(128);
-            for (var i = 0; i < 100; i++) {
-                var index = random.nextInt(100 - i);
-                set.put(Util.flushLeft(i, 2), list.get(index));
-                list.remove(index);
-            }
-
-            StringOps.set("Config:GarbleSet", set);
+        if (!isValidGarbleSet(set)) {
+            set = buildGarbleSet();
+            redis.opsForValue().set("Config:GarbleSet", Json.toJson(set));
         }
 
-        SET = set;
+        return set;
+    }
+
+    /**
+     * 校验乱序码集合是否完整
+     *
+     * @param set 乱序码集合
+     * @return 是否有效
+     */
+    private static boolean isValidGarbleSet(Map<String, Object> set) {
+        if (set == null || set.size() != 100) {
+            return false;
+        }
+
+        var values = new HashSet<String>();
+        for (var i = 0; i < 100; i++) {
+            var key = Util.flushLeft(i, 2);
+            var value = set.get(key);
+            if (value == null || !value.toString().matches("\\d{2}") || !values.add(value.toString())) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * 生成乱序码集合
+     *
+     * @return 乱序码集合
+     */
+    private static Map<String, Object> buildGarbleSet() {
+        var list = new ArrayList<String>(100);
+        for (var i = 0; i < 100; i++) {
+            list.add(Util.flushLeft(i, 2));
+        }
+
+        Collections.shuffle(list, ThreadLocalRandom.current());
+        var set = new HashMap<String, Object>(128);
+        for (var i = 0; i < 100; i++) {
+            set.put(Util.flushLeft(i, 2), list.get(i));
+        }
+
+        return set;
     }
 
     /**
@@ -59,7 +114,7 @@ public final class Generator {
      * @param group  分组格式
      * @return 编码
      */
-    public static String newCode(String format, String group) {
+    public String newCode(String format, String group) {
         return newCode(format, group, true);
     }
 
@@ -71,84 +126,69 @@ public final class Generator {
      * @param isEncrypt 是否加密流水号
      * @return 编码
      */
-    public static String newCode(String format, String group, Boolean isEncrypt) {
-        if (group == null) {
-            return "分组不能为空！";
+    public String newCode(String format, String group, Boolean isEncrypt) {
+        if (Util.isEmpty(group)) {
+            throw new BusinessException("分组不能为空！");
         }
 
-        if (format == null) {
-            return "编码格式不正确！";
+        if (Util.isEmpty(format)) {
+            throw new BusinessException("编码格式不正确！");
         }
 
-        var index = format.indexOf("#");
-        if (index < 0) {
-            return "编码格式不正确！需要有流水号段，例如：#4";
+        var matcher = CODE_TOKEN.matcher(format);
+        if (!matcher.find()
+                || format.indexOf('#') != matcher.start()
+                || format.indexOf('#', matcher.end()) >= 0) {
+            throw new BusinessException("编码格式不正确！需要有且仅有一个 2-8 位流水号段，例如：#4");
         }
 
-        if (index + 1 >= format.length()) {
-            return "编码格式不正确！流水号位必须为数字";
-        }
+        int len = Integer.parseInt(matcher.group(1));
 
-        var lengthChar = format.charAt(index + 1);
-        if (!Character.isDigit(lengthChar)) {
-            return "编码格式不正确！流水号位必须为数字";
-        }
-
-        var length = format.substring(index + 1, index + 2);
-        var len = Integer.parseInt(length);
-        if (len < 2 || len > 8) {
-            return "编码格式不正确！流水号只允许2-8位";
-        }
-
-        // 格式化日期
         format = replace(format);
         group = replace(group);
 
-        // 获取分布式锁
         var param = new LockParam(group);
-        if (!LOCK.tryLock(param)) {
-            return null;
+        if (!lockHandler.tryLock(param)) {
+            throw new BusinessException("获取流水号锁失败");
         }
 
-        // 获取流水号,如流水号不存在,则生成流水号(加密方式初始为随机数,非加密方式初始为1)
         try {
-            int no;
+            long max = (long) Math.pow(10, len);
+            long no;
             var key = "CodeGroup:" + group;
             var val = StringOps.get(key);
+
             if (val == null || val.isEmpty()) {
-                if (Boolean.TRUE.equals(isEncrypt)) {
-                    var max = (int) Math.pow(10, len);
-                    no = ThreadLocalRandom.current().nextInt(max);
-                } else {
-                    no = 1;
-                }
+                no = Boolean.TRUE.equals(isEncrypt)
+                        ? ThreadLocalRandom.current().nextLong(max)
+                        : 1L;
             } else {
                 try {
-                    no = Integer.parseInt(val) + 1;
+                    no = Long.parseLong(val) + 1;
                 } catch (NumberFormatException e) {
                     logger.warn("流水号值非法，重新从1开始: {}", val);
-                    no = 1;
+                    no = 1L;
                 }
             }
 
-            StringOps.set(key, no);
-
-            var code = Util.flushLeft(no, len);
-            var l = code.length();
-            if (l > len) {
-                code = code.substring(l - len);
+            if (no >= max) {
+                throw new BusinessException("流水号已用尽: " + key);
             }
 
+            StringOps.set(key, String.valueOf(no));
+
+            var code = String.format("%0" + len + "d", no);
             if (Boolean.TRUE.equals(isEncrypt)) {
                 for (var i = 1; i < len; i++) {
                     code = garble(code);
                 }
             }
 
-            return format.replace("#" + len, code);
+            return format.replaceFirst(Pattern.quote("#" + len),
+                    java.util.regex.Matcher.quoteReplacement(code));
         } finally {
             try {
-                LOCK.releaseLock(param);
+                lockHandler.releaseLock(param);
             } catch (Exception e) {
                 logger.error("释放锁失败: {}", e.getMessage());
             }
@@ -161,12 +201,16 @@ public final class Generator {
      * @param str 输入字符串
      * @return 混淆后字符串
      */
-    private static String garble(String str) {
+    private String garble(String str) {
         var len = str.length();
         var first = len > 2 ? str.substring(0, 1) : "";
         var high = len > 3 ? str.substring(1, len - 2) : "";
-        var low = String.valueOf(SET.get(str.substring(len - 2, len)));
+        var value = garbleSet.get(str.substring(len - 2, len));
+        if (value == null) {
+            throw new BusinessException("乱序码集合配置不完整");
+        }
 
+        var low = value.toString();
         return high + low + first;
     }
 

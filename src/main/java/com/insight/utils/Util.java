@@ -607,14 +607,18 @@ public final class Util {
      * @return map
      */
     public static Map<String, String> fix(String content, String s1) {
-        Map<String, String> map = new HashMap<>(16);
-        var arr = content.split(s1);
-        for (var a : arr) {
-            var s = a.split("=");
-            if (s.length < 2) {
+        var map = new HashMap<String, String>(16);
+        if (isEmpty(content) || isEmpty(s1)) {
+            return map;
+        }
+
+        for (var a : content.split(Pattern.quote(s1), -1)) {
+            var index = a.indexOf('=');
+            if (index < 0) {
                 continue;
             }
-            map.put(s[0], s[1]);
+
+            map.put(a.substring(0, index), a.substring(index + 1));
         }
 
         return map;
@@ -647,7 +651,7 @@ public final class Util {
      * @return 是否不为空
      */
     public static <T> boolean isNotEmpty(List<T> list) {
-        return list != null && !list.isEmpty() && list.stream().allMatch(Objects::nonNull);
+        return list != null && !list.isEmpty() && list.stream().anyMatch(Objects::nonNull);
     }
 
     /**

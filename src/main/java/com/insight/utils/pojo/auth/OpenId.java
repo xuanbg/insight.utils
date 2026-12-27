@@ -28,8 +28,8 @@ public class OpenId extends BaseXo {
     /**
      * 构造函数
      *
-     * @param appId    应用ID
-     * @param openId   OpenId
+     * @param appId  应用ID
+     * @param openId OpenId
      */
     public OpenId(String appId, String openId) {
         this.appId = appId;
@@ -53,6 +53,6 @@ public class OpenId extends BaseXo {
     }
 
     public Boolean matches(String appId) {
-        return this.appId.equals(appId);
+        return this.appId != null && this.appId.equals(appId);
     }
 }

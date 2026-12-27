@@ -3,14 +3,14 @@ package com.insight.utils.http;
 import com.insight.utils.Json;
 import com.insight.utils.pojo.base.BusinessException;
 import org.apache.http.HttpEntity;
+import org.apache.http.HttpResponse;
 import org.apache.http.NameValuePair;
 import org.apache.http.client.entity.UrlEncodedFormEntity;
 import org.apache.http.client.methods.*;
+import org.apache.http.client.utils.HttpClientUtils;
 import org.apache.http.entity.ContentType;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.entity.mime.MultipartEntityBuilder;
-import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClients;
 import org.apache.http.message.BasicNameValuePair;
 import org.apache.http.util.EntityUtils;
 
@@ -24,7 +24,6 @@ import java.util.*;
  * @remark HttpClient工具类
  */
 public final class HttpUtil {
-    private static final CloseableHttpClient HTTPCLIENT = HttpClients.createDefault();
 
     /**
      * GET方法
@@ -342,7 +341,9 @@ public final class HttpUtil {
             headers.forEach(request::setHeader);
         }
 
-        try (var response = HTTPCLIENT.execute(request)) {
+        HttpResponse response = null;
+        try {
+            response = HttpClient.getHttpClient().execute(request);
             if (response == null) {
                 throw new BusinessException("请求未响应");
             }
@@ -351,6 +352,8 @@ public final class HttpUtil {
             return entity == null ? "" : EntityUtils.toString(entity, encoding);
         } catch (IOException ex) {
             throw new BusinessException(ex.getMessage());
+        } finally {
+            HttpClientUtils.closeQuietly(response);
         }
     }
 }

@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Collections;
 
-import static com.insight.utils.redis.KeyOps.REDIS;
+import static com.insight.utils.redis.KeyOps.redis;
 
 /**
  * @author duxl
@@ -17,20 +17,67 @@ import static com.insight.utils.redis.KeyOps.REDIS;
  */
 @Component
 public class LockHandler {
-    private static final Logger logger = LoggerFactory.getLogger(LockHandler.class);
+    private final Logger logger = LoggerFactory.getLogger(LockHandler.class);
 
     /**
      * 单个业务持有锁的时间30s,防止死锁
      */
-    private final static int LOCK_EXPIRE = 30 * 1000;
+    private static final int LOCK_EXPIRE = 30 * 1000;
     /**
      * 默认100ms尝试一次
      */
-    private final static int LOCK_TRY_INTERVAL = 100;
+    private static final int LOCK_TRY_INTERVAL = 100;
     /**
      * 默认尝试3s
      */
-    private final static int LOCK_TRY_TIMEOUT = 3 * 1000;
+    private static final int LOCK_TRY_TIMEOUT = 3 * 1000;
+
+    /**
+     * 操作redis获取全局锁
+     *
+     * @param param       锁的名称
+     * @param timeout     超时时间(毫秒)
+     * @param tryInterval 多少ms尝试一次
+     * @param expire      锁过期时间(毫秒)
+     * @return true 获取成功，false获取失败
+     */
+    private boolean getLock(LockParam param, int timeout, int tryInterval, int expire) {
+        if (param == null || param.getKey() == null || param.getKey().isEmpty()) {
+            return false;
+        }
+
+        if (timeout < 0 || tryInterval <= 0 || expire <= 0) {
+            throw new IllegalArgumentException("锁超时时间、重试间隔和过期时间必须合法");
+        }
+
+        var key = "Lock:" + param.getKey();
+        var value = param.getValue();
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+
+        var deadline = System.currentTimeMillis() + timeout;
+        try {
+            while (true) {
+                var ok = redis().opsForValue().setIfAbsent(key, value, Expiration.milliseconds(expire));
+                if (ok != null && ok) {
+                    return true;
+                }
+
+                if (System.currentTimeMillis() >= deadline) {
+                    return false;
+                }
+
+                Thread.sleep(tryInterval);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (Exception e) {
+            logger.error(e.getMessage());
+            return false;
+        }
+    }
 
     /**
      * 尝试获取全局锁
@@ -79,48 +126,19 @@ public class LockHandler {
     }
 
     /**
-     * 操作redis获取全局锁
-     *
-     * @param param       锁的名称
-     * @param timeout     超时时间(毫秒)
-     * @param tryInterval 多少ms尝试一次
-     * @param expire      锁过期时间(毫秒)
-     * @return true 获取成功，false获取失败
-     */
-    private boolean getLock(LockParam param, int timeout, int tryInterval, int expire) {
-        var key = "Lock:" + param.getKey();
-        var value = param.getValue();
-        if (value == null || value.isEmpty()) {
-            return false;
-        }
-
-        var deadline = System.currentTimeMillis() + timeout;
-        try {
-            while (true) {
-                var expired = Expiration.milliseconds(expire);
-                var ok = REDIS.opsForValue().set(key, value, spec -> spec.ifAbsent().expiration(expired));
-                if (ok != null && ok) {
-                    return true;
-                }
-
-                if (System.currentTimeMillis() >= deadline) {
-                    return false;
-                }
-
-                Thread.sleep(tryInterval);
-            }
-        } catch (Exception e) {
-            logger.error(e.getMessage());
-            return false;
-        }
-    }
-
-    /**
      * 释放锁
      */
     public void releaseLock(LockParam param) {
+        if (param == null || param.getKey() == null || param.getKey().isEmpty()) {
+            return;
+        }
+
+        if (param.getValue() == null || param.getValue().isEmpty()) {
+            return;
+        }
+
         String key = "Lock:" + param.getKey();
-        REDIS.execute(UNLOCK, Collections.singletonList(key), param.getValue());
+        redis().execute(UNLOCK, Collections.singletonList(key), param.getValue());
     }
 
     /**

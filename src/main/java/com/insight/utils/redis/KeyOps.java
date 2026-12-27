@@ -1,10 +1,12 @@
 package com.insight.utils.redis;
 
 import com.insight.utils.common.ContextHolder;
+import com.insight.utils.pojo.base.BusinessException;
+import org.springframework.context.ApplicationContext;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.types.Expiration;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -14,7 +16,36 @@ import java.util.concurrent.TimeUnit;
  * @remark Redis Key Ops
  */
 public class KeyOps {
-    protected static final StringRedisTemplate REDIS = ContextHolder.getContext().getBean(StringRedisTemplate.class);
+    private static volatile StringRedisTemplate redis;
+    private static volatile ApplicationContext redisContext;
+
+    protected static StringRedisTemplate redis() {
+        var context = ContextHolder.getContext();
+        if (context == null) {
+            throw new BusinessException("Spring ApplicationContext 尚未初始化");
+        }
+
+        var current = redis;
+        if (current != null && redisContext == context) {
+            return current;
+        }
+
+        synchronized (KeyOps.class) {
+            context = ContextHolder.getContext();
+            if (context == null) {
+                throw new BusinessException("Spring ApplicationContext 尚未初始化");
+            }
+
+            if (redis != null && redisContext == context) {
+                return redis;
+            }
+
+            current = context.getBean(StringRedisTemplate.class);
+            redis = current;
+            redisContext = context;
+            return current;
+        }
+    }
 
     /**
      * Redis中是否存在指定键
@@ -23,7 +54,7 @@ public class KeyOps {
      * @return 是否存在指定键
      */
     public static Boolean hasKey(String key) {
-        return REDIS.hasKey(key);
+        return redis().hasKey(key);
     }
 
     /**
@@ -32,7 +63,7 @@ public class KeyOps {
      * @param key 键
      */
     public static void delete(String key) {
-        REDIS.delete(key);
+        redis().delete(key);
     }
 
     /**
@@ -42,7 +73,7 @@ public class KeyOps {
      * @return 过期时间
      */
     public static long getExpire(String key) {
-        var expire = REDIS.getExpire(key);
+        var expire = redis().getExpire(key);
         return expire == null ? -2L : expire;
     }
 
@@ -57,7 +88,7 @@ public class KeyOps {
         if (time == 0) {
             delete(key);
         } else {
-            REDIS.expire(key, Duration.of(time, unit.toChronoUnit()));
+            redis().expire(key, Expiration.from(time, unit));
         }
     }
 
@@ -84,11 +115,11 @@ public class KeyOps {
      * 执行Redis脚本
      *
      * @param script 脚本
-     * @param key    键
+     * @param keys   键
      * @param args   参数
      * @return 脚本执行结果
      */
-    public static <T> T execute(DefaultRedisScript<T> script, String key, Object args) {
-        return REDIS.execute(script, List.of(key), args);
+    public static <T> T execute(DefaultRedisScript<T> script, List<String> keys, Object... args) {
+        return redis().execute(script, keys, args);
     }
 }

@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class ContextHolder implements ApplicationContextAware {
-    private static ApplicationContext context;
+    private static volatile ApplicationContext context;
 
     /**
      * 设置应用上下文
@@ -30,5 +30,12 @@ public class ContextHolder implements ApplicationContextAware {
      */
     public static ApplicationContext getContext() {
         return context;
+    }
+
+    /**
+     * 清空应用上下文
+     */
+    public static void clear() {
+        context = null;
     }
 }

@@ -30,6 +30,7 @@ class IDValidatorTest {
         assertFalse(IDValidator.validate18Idcard("11010519491231002"));
         assertFalse(IDValidator.validate18Idcard("99010519491231002X"));
         assertFalse(IDValidator.validate18Idcard("11010519491331002X"));
+        assertFalse(IDValidator.validate18Idcard("11010519490230002X"));
         assertFalse(IDValidator.validate18Idcard("110105194912310020"));
         assertFalse(IDValidator.validate18Idcard("1101051949123100AX"));
         assertFalse(IDValidator.validate18Idcard("11010519491231002A"));
@@ -43,6 +44,7 @@ class IDValidatorTest {
         assertFalse(IDValidator.validate15Idcard("11010549123100"));
         assertFalse(IDValidator.validate15Idcard("990105491231002"));
         assertFalse(IDValidator.validate15Idcard("110105491332002"));
+        assertFalse(IDValidator.validate15Idcard("110105490230002"));
         assertFalse(IDValidator.validate15Idcard("11010549123100A"));
     }
 
@@ -59,5 +61,6 @@ class IDValidatorTest {
         assertNull(IDValidator.convertIdcarBy15bit("11010549123100A"));
         assertNull(IDValidator.convertIdcarBy15bit("990105491231002"));
         assertNull(IDValidator.convertIdcarBy15bit("110105491332002"));
+        assertNull(IDValidator.convertIdcarBy15bit("110105490230002"));
     }
 }

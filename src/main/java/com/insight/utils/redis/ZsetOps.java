@@ -17,7 +17,7 @@ public class ZsetOps extends KeyOps {
      * @return SET
      */
     public static List<String> range(String key) {
-        return range(key, -1L);
+        return range(key, 0L, -1L);
     }
 
     /**
@@ -28,7 +28,15 @@ public class ZsetOps extends KeyOps {
      * @return SET
      */
     public static List<String> range(String key, Long count) {
-        return range(key, 0L, count);
+        if (count == null || count == 0) {
+            return new ArrayList<>();
+        }
+
+        if (count < 0) {
+            return range(key, 0L, -1L);
+        }
+
+        return range(key, 0L, count - 1);
     }
 
     /**
@@ -40,7 +48,15 @@ public class ZsetOps extends KeyOps {
      * @return SET
      */
     public static List<String> range(String key, Long start, Long end) {
-        var val = REDIS.opsForZSet().range(key, start, end);
+        if (key == null || start == null || end == null) {
+            return new ArrayList<>();
+        }
+
+        if (start >= 0 && end >= 0 && start > end) {
+            return new ArrayList<>();
+        }
+
+        var val = redis().opsForZSet().range(key, start, end);
         return val == null || val.isEmpty() ? new ArrayList<>() : new ArrayList<>(val);
     }
 
@@ -51,7 +67,7 @@ public class ZsetOps extends KeyOps {
      * @return SET
      */
     public static List<String> reverseRange(String key) {
-        return reverseRange(key, -1L);
+        return reverseRange(key, 0L, -1L);
     }
 
     /**
@@ -62,7 +78,15 @@ public class ZsetOps extends KeyOps {
      * @return SET
      */
     public static List<String> reverseRange(String key, Long count) {
-        return reverseRange(key, 0L, count);
+        if (count == null || count == 0) {
+            return new ArrayList<>();
+        }
+
+        if (count < 0) {
+            return reverseRange(key, 0L, -1L);
+        }
+
+        return reverseRange(key, 0L, count - 1);
     }
 
     /**
@@ -74,7 +98,15 @@ public class ZsetOps extends KeyOps {
      * @return SET
      */
     public static List<String> reverseRange(String key, Long start, Long end) {
-        var val = REDIS.opsForZSet().reverseRange(key, start, end);
+        if (key == null || start == null || end == null) {
+            return new ArrayList<>();
+        }
+
+        if (start >= 0 && end >= 0 && start > end) {
+            return new ArrayList<>();
+        }
+
+        var val = redis().opsForZSet().reverseRange(key, start, end);
         return val == null || val.isEmpty() ? new ArrayList<>() : new ArrayList<>(val);
     }
 
@@ -85,7 +117,7 @@ public class ZsetOps extends KeyOps {
      * @param value 值
      */
     public static void add(String key, String value) {
-        REDIS.opsForZSet().add(key, value, 0.001);
+        redis().opsForZSet().add(key, value, 0.001);
     }
 
     /**
@@ -95,7 +127,7 @@ public class ZsetOps extends KeyOps {
      * @param value 值
      */
     public static void incrementScore(String key, String value) {
-        REDIS.opsForZSet().incrementScore(key, value, 0.001);
+        redis().opsForZSet().incrementScore(key, value, 0.001);
     }
 
     /**
@@ -106,7 +138,7 @@ public class ZsetOps extends KeyOps {
      * @return Score
      */
     public static Double score(String key, String value) {
-        return REDIS.opsForZSet().score(key, value);
+        return redis().opsForZSet().score(key, value);
     }
 
     /**
@@ -117,7 +149,7 @@ public class ZsetOps extends KeyOps {
      * @return 排名
      */
     public static Long rank(String key, String value) {
-        return REDIS.opsForZSet().rank(key, value);
+        return redis().opsForZSet().rank(key, value);
     }
 
     /**
@@ -128,6 +160,6 @@ public class ZsetOps extends KeyOps {
      * @return Set成员数
      */
     public static Long remove(String key, String value) {
-        return REDIS.opsForZSet().remove(key, value);
+        return redis().opsForZSet().remove(key, value);
     }
 }

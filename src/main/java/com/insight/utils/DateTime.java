@@ -251,17 +251,21 @@ public final class DateTime {
     }
 
     /**
-     * 获取指定年份的第x周周日的日期
+     * 获取指定年份(含1月1日所在周为第1周)的第x周周一的日期
      *
      * @param year  年份
      * @param weeks 周次
      * @return 日期
      */
     public static LocalDate getWeeksOfYeay(String year, Integer weeks) {
-        var nyd = LocalDate.of(Integer.parseInt(year), 1, 1);
-        int week = getWeek(nyd) - 1;
+        if (Util.isEmpty(year) || weeks == null || weeks < 1) {
+            throw new BusinessException("年份不能为空且周次必须大于0");
+        }
 
-        return nyd.plusDays((weeks - 1) * 7L - week);
+        var firstDay = LocalDate.of(Integer.parseInt(year), 1, 1);
+        var weekStart = firstDay.minusDays(firstDay.getDayOfWeek().getValue() - 1L);
+
+        return weekStart.plusWeeks(weeks - 1L);
     }
 
     /**

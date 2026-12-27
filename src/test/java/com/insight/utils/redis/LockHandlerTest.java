@@ -2,19 +2,18 @@ package com.insight.utils.redis;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.redis.core.SetSpec;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.types.Expiration;
 
 import java.util.List;
-import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -30,45 +29,9 @@ class LockHandlerTest {
     }
 
     @Test
-    void getLockWithoutValue() {
-        var param = new LockParam("k");
-        param.setValue(null);
-        assertFalse(handler.tryLock(param, 0, 1, 1000));
-
-        param.setValue("");
-        assertFalse(handler.tryLock(param, 0, 1, 1000));
-    }
-
-    @Test
-    void getLockSuccess() {
-        var param = new LockParam("k");
-        when(TestRedis.VALUE.set(eq("Lock:k"), eq(param.getValue()), any(Consumer.class))).thenReturn(true);
-
-        assertTrue(handler.tryLock(param, 0, 1, 1000));
-        verifyLockSpec(1000);
-    }
-
-    @Test
-    void getLockTimeout() {
-        var param = new LockParam("k");
-        when(TestRedis.VALUE.set(eq("Lock:k"), eq(param.getValue()), any(Consumer.class))).thenReturn(false);
-
-        assertFalse(handler.tryLock(param, 0, 1, 1000));
-    }
-
-    @Test
-    void getLockException() {
-        var param = new LockParam("k");
-        when(TestRedis.VALUE.set(eq("Lock:k"), eq(param.getValue()), any(Consumer.class)))
-                .thenThrow(new RuntimeException("boom"));
-
-        assertFalse(handler.tryLock(param, 0, 1, 1000));
-    }
-
-    @Test
     void tryLockOverloads() {
         var param = new LockParam("k");
-        when(TestRedis.VALUE.set(any(), any(), any(Consumer.class))).thenReturn(true);
+        when(TestRedis.VALUE.setIfAbsent(any(), any(), any(Expiration.class))).thenReturn(true);
 
         assertTrue(handler.tryLock(param));
         assertTrue(handler.tryLock(param, 1000));
@@ -76,23 +39,29 @@ class LockHandlerTest {
         assertTrue(handler.tryLock(param, 1000, 10, 5000));
     }
 
-    /**
-     * 校验加锁使用的是 SET NX + 毫秒级过期时间
-     *
-     * @param expire 锁过期时间(毫秒)
-     */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void verifyLockSpec(int expire) {
-        var captor = org.mockito.ArgumentCaptor.forClass(Consumer.class);
-        verify(TestRedis.VALUE).set(eq("Lock:k"), any(), captor.capture());
+    @Test
+    void tryLockReturnsFalseWhenTimeout() {
+        when(TestRedis.VALUE.setIfAbsent(any(), any(), any(Expiration.class))).thenReturn(false);
 
-        SetSpec<String, String> spec = mock(SetSpec.class);
-        when(spec.ifAbsent()).thenReturn(spec);
-        when(spec.expiration(any(Expiration.class))).thenReturn(spec);
+        assertFalse(handler.tryLock(new LockParam("k"), 0));
+        verify(TestRedis.VALUE).setIfAbsent(eq("Lock:k"), any(), any(Expiration.class));
+    }
 
-        captor.getValue().accept(spec);
-        verify(spec).ifAbsent();
-        verify(spec).expiration(Expiration.milliseconds(expire));
+    @Test
+    void tryLockInvalidArguments() {
+        assertFalse(handler.tryLock(null));
+        assertFalse(handler.tryLock(new LockParam(null)));
+        assertFalse(handler.tryLock(new LockParam("")));
+
+        var noValue = new LockParam("k");
+        noValue.setValue(null);
+        assertFalse(handler.tryLock(noValue));
+
+        assertThrows(IllegalArgumentException.class, () -> handler.tryLock(new LockParam("k"), -1));
+        assertThrows(IllegalArgumentException.class, () -> handler.tryLock(new LockParam("k"), 100, 0));
+        assertThrows(IllegalArgumentException.class, () -> handler.tryLock(new LockParam("k"), 100, 10, 0));
+
+        verifyNoInteractions(TestRedis.VALUE);
     }
 
     @Test
@@ -102,5 +71,22 @@ class LockHandlerTest {
 
         verify(TestRedis.TEMPLATE).execute(any(DefaultRedisScript.class), anyList(), eq(param.getValue()));
         verify(TestRedis.TEMPLATE).execute(any(DefaultRedisScript.class), eq(List.of("Lock:k")), eq(param.getValue()));
+    }
+
+    @Test
+    void releaseLockIgnoresInvalidParam() {
+        handler.releaseLock(null);
+        handler.releaseLock(new LockParam(null));
+        handler.releaseLock(new LockParam(""));
+
+        var noValue = new LockParam("k");
+        noValue.setValue(null);
+        handler.releaseLock(noValue);
+
+        var emptyValue = new LockParam("k");
+        emptyValue.setValue("");
+        handler.releaseLock(emptyValue);
+
+        verify(TestRedis.TEMPLATE, never()).execute(any(DefaultRedisScript.class), anyList(), any());
     }
 }

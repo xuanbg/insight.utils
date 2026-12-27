@@ -76,8 +76,22 @@ class DateTimeTest {
 
     @Test
     void getWeeksOfYeay() {
+        // 2024-01-01 为周一，第1周从当天开始
         assertEquals(LocalDate.of(2024, 1, 1), DateTime.getWeeksOfYeay("2024", 1));
         assertEquals(LocalDate.of(2024, 1, 8), DateTime.getWeeksOfYeay("2024", 2));
+
+        // 2023-01-01 为周日，第1周为 2022-12-26 ~ 2023-01-01
+        assertEquals(LocalDate.of(2022, 12, 26), DateTime.getWeeksOfYeay("2023", 1));
+        assertEquals(LocalDate.of(2023, 1, 2), DateTime.getWeeksOfYeay("2023", 2));
+
+        // 2022-01-01 为周六，第1周为 2021-12-27 ~ 2022-01-02
+        assertEquals(LocalDate.of(2021, 12, 27), DateTime.getWeeksOfYeay("2022", 1));
+
+        assertThrows(BusinessException.class, () -> DateTime.getWeeksOfYeay(null, 1));
+        assertThrows(BusinessException.class, () -> DateTime.getWeeksOfYeay("", 1));
+        assertThrows(BusinessException.class, () -> DateTime.getWeeksOfYeay("2024", null));
+        assertThrows(BusinessException.class, () -> DateTime.getWeeksOfYeay("2024", 0));
+        assertThrows(BusinessException.class, () -> DateTime.getWeeksOfYeay("2024", -1));
     }
 
     @Test

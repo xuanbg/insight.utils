@@ -223,7 +223,18 @@ class UtilTest {
     void fix() {
         var map = Util.fix("a=1&b=2&c", "&");
         assertEquals(Map.of("a", "1", "b", "2"), map);
+
+        var valueWithEquals = Util.fix("token=a=b&sign=c", "&");
+        assertEquals("a=b", valueWithEquals.get("token"));
+        assertEquals("c", valueWithEquals.get("sign"));
+
+        var regexDelimiter = Util.fix("a=1|b=2", "|");
+        assertEquals("1", regexDelimiter.get("a"));
+        assertEquals("2", regexDelimiter.get("b"));
+
         assertTrue(Util.fix("", "&").isEmpty());
+        assertTrue(Util.fix(null, "&").isEmpty());
+        assertTrue(Util.fix("a=1", null).isEmpty());
     }
 
     @Test
@@ -245,7 +256,7 @@ class UtilTest {
 
         assertFalse(Util.isNotEmpty((List<String>) null));
         assertFalse(Util.isNotEmpty(List.of()));
-        assertFalse(Util.isNotEmpty(Arrays.asList("a", null)));
+        assertTrue(Util.isNotEmpty(Arrays.asList("a", null)));
         assertTrue(Util.isNotEmpty(List.of("a")));
 
         assertTrue(Util.hasAnyEmpty(null));

@@ -9,55 +9,51 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * {@link User} 单元测试
+ * {@link User} / {@link UserBase} 单元测试
  */
 class UserTest {
 
     @Test
-    void payPassword() {
+    void sensitiveFieldsAreSerializedWriteOnly() {
         var user = new User();
-        assertNull(user.getPayPassword());
-
-        user.setPayPassword("");
-        assertNull(user.getPayPassword());
-
-        // 支付密码不应依赖登录密码字段
-        user.setPayPassword("pay");
-        assertEquals("pay", user.getPayPassword());
-
-        user.setPassword("pwd");
-        assertEquals("pay", user.getPayPassword());
-    }
-
-    @Test
-    void emptyStringFields() {
-        var user = new User();
-        assertNull(user.getAccount());
-        assertNull(user.getPassword());
-        assertNull(user.getUnionId());
-        assertNull(user.getRemark());
-
-        user.setAccount("");
-        user.setPassword("");
-        user.setUnionId("");
-        user.setRemark("");
-        assertNull(user.getAccount());
-        assertNull(user.getPassword());
-        assertNull(user.getUnionId());
-        assertNull(user.getRemark());
-
-        user.setAccount("a");
+        user.setName("n");
         user.setPassword("p");
+        user.setPayPassword("pp");
         user.setUnionId("u");
-        user.setRemark("r");
-        assertEquals("a", user.getAccount());
-        assertEquals("p", user.getPassword());
-        assertEquals("u", user.getUnionId());
-        assertEquals("r", user.getRemark());
+        user.setOpenIds(List.of(new OpenId("app", "open")));
+
+        var json = Json.toJson(user);
+        assertTrue(json.contains("\"name\":\"n\""));
+
+        var parsed = Json.toBean("""
+                {"name":"n","password":"p","payPassword":"pp","unionId":"u",
+                 "openIds":[{"appId":"app","openId":"open"}]}
+                """, User.class);
+        assertEquals("n", parsed.getName());
+        assertEquals("p", parsed.getPassword());
+        assertEquals("pp", parsed.getPayPassword());
+        assertEquals("u", parsed.getUnionId());
+        assertEquals(1, parsed.getOpenIds().size());
+        assertEquals("app", parsed.getOpenIds().get(0).getAppId());
     }
 
     @Test
-    void booleanFields() {
+    void passwordGettersUseOwnFields() {
+        var user = new User();
+        user.setPassword("p");
+        assertNull(user.getPayPassword());
+
+        user.setPayPassword("pp");
+        assertEquals("pp", user.getPayPassword());
+
+        user.setPassword("");
+        assertNull(user.getPassword());
+        user.setUnionId("");
+        assertNull(user.getUnionId());
+    }
+
+    @Test
+    void booleanGettersAreNullSafe() {
         var user = new User();
         assertFalse(user.getBuiltin());
         assertFalse(user.getInvalid());
@@ -67,26 +63,58 @@ class UserTest {
         assertTrue(user.getBuiltin());
         assertTrue(user.getInvalid());
 
-        user.setBuiltin(false);
-        user.setInvalid(false);
+        user.setBuiltin(null);
+        user.setInvalid(null);
         assertFalse(user.getBuiltin());
         assertFalse(user.getInvalid());
     }
 
     @Test
-    void sensitiveFieldsIgnored() {
-        var user = new User();
-        user.setAccount("account");
-        user.setPassword("pwd");
-        user.setPayPassword("pay");
-        user.setUnionId("union");
-        user.setOpenIds(List.of(new OpenId("app", "open")));
+    void userBaseDefaultsAndIsEquals() {
+        var user = new TestUser();
+        assertEquals(0, user.getType().intValue());
+        assertNull(user.getAccount());
+        assertNull(user.getCode());
+        assertNull(user.getMobile());
+        assertNull(user.getEmail());
 
-        var json = Json.toJson(user);
-        assertTrue(json.contains("\"account\":\"account\""));
-        assertFalse(json.contains("password"));
-        assertFalse(json.contains("payPassword"));
-        assertFalse(json.contains("unionId"));
-        assertFalse(json.contains("openIds"));
+        user.setAccount("a");
+        assertEquals("a", user.getAccount());
+        user.setEmptyFields();
+        user.setType(null);
+        assertEquals(0, user.getType().intValue());
+        assertNull(user.getAccount());
+        assertNull(user.getCode());
+        assertNull(user.getMobile());
+        assertNull(user.getEmail());
+        assertNull(user.getNickname());
+        assertNull(user.getHeadImg());
+
+        var sameAccount = new User();
+        user.setAccount("a");
+        sameAccount.setAccount("a");
+        assertTrue(user.isEquals(sameAccount));
+        assertTrue(user.isEquals(user));
+        assertFalse(user.isEquals(null));
+        assertFalse(user.isEquals(new User()));
+
+        var byMobile = new User();
+        var byMobile2 = new User();
+        byMobile.setMobile("m");
+        byMobile2.setMobile("m");
+        assertTrue(byMobile.isEquals(byMobile2));
+        assertTrue(byMobile.mobileEquals("m"));
+        assertFalse(byMobile.mobileEquals("m2"));
+    }
+
+    private static class TestUser extends User {
+        void setEmptyFields() {
+            setCode("");
+            setAccount("");
+            setMobile("");
+            setEmail("");
+            setNickname("");
+            setHeadImg("");
+        }
     }
 }

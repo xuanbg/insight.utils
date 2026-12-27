@@ -108,7 +108,7 @@
 
 ### 4.1 Spring Boot 扫描
 
-`ContextHolder`、`JsonConfig`、`IDGenderConfig`、`LockHandler`、`EnvUtil` 都是 Spring 组件，需要确保被扫描到：
+`ContextHolder`、`JsonConfig`、`IDGenderConfig`、`LockHandler`、`Generator`、`EnvUtil` 都是 Spring 组件，需要确保被扫描到：
 
 ```java
 @SpringBootApplication(scanBasePackages = {
@@ -133,7 +133,9 @@ public class RedisConfig {
 }
 ```
 
-> `StringOps`、`HashOps`、`SetOps`、`ZsetOps`、`LockHandler`、`Generator` 的静态字段在类加载时通过 `ContextHolder` 获取 Bean，请确保在 Spring 容器就绪后再使用这些工具。
+> `KeyOps`、`StringOps`、`HashOps`、`SetOps`、`ZsetOps`、`LockHandler` 通过 `KeyOps.redis()` 在首次使用时从 `ContextHolder` 获取 `StringRedisTemplate`，不需要在类加载阶段初始化；请确保首次调用前 Spring 容器已就绪。
+> `ContextHolder.clear()` 后缓存会自动失效，再次调用时会按当前上下文重新获取，上下文为空则抛出 `BusinessException`。
+> `Generator` 为 Spring 组件，请在业务代码中注入使用；其构造时要从 Redis 加载 `Config:GarbleSet`（无效时会重新生成），初始化阶段需保证 Redis 可用。
 
 ### 4.3 雪花 ID
 
@@ -298,8 +300,10 @@ long days = DateTime.getDiffDays(start, end);
 long seconds = DateTime.getDifference(start, end);
 long monthDays = DateTime.getCurrentMonthDays();
 Long remain = DateTime.getRemainSeconds(endTime);          // 距 endTime 的剩余秒数
-LocalDate weekSunday = DateTime.getWeeksOfYeay("2026", 10); // 2026 年第 10 周的周日
+LocalDate weekMonday = DateTime.getWeeksOfYeay("2026", 10);  // 2026 年第 10 周的周一
 ```
+
+> `getWeeksOfYeay` 以包含 1 月 1 日的那一周作为第 1 周，并返回该周周一。因此当 1 月 1 日不是周一时，第 1 周可能从上一年 12 月开始（例如 `getWeeksOfYeay("2023", 1)` 返回 `2022-12-26`）。
 
 ---
 
@@ -689,6 +693,7 @@ String text = HttpUtil.get(url, String.class);
 
 > `Content-Type` 判断大小写不敏感。
 > `put` / `delete` 默认发送 JSON 请求体。
+> `HttpUtil` 复用 `HttpClient.getHttpClient()` 的单例连接池，遵循连接超时 10 秒 / Socket 超时 30 秒 / 连接池获取超时 5 秒，且**不自动跟随 3xx 重定向**。
 
 ---
 
@@ -705,6 +710,10 @@ KeyOps.delete("user:1");
 long expire = KeyOps.getExpire("user:1"); // 秒，-2 表示不存在
 KeyOps.setExpire("user:1", 1, TimeUnit.HOURS);
 KeyOps.changeExpire("user:1", -60); // 减少 60 秒，<=0 时删除
+
+// 执行 Redis Lua 脚本
+DefaultRedisScript<Long> script = new DefaultRedisScript<>("return 1", Long.class);
+Long result = KeyOps.execute(script, List.of("user:1"), "arg1");
 ```
 
 ### 12.2 StringOps
@@ -744,6 +753,8 @@ HashOps.putAll("user:1", user); // 对象字段逐项写入，嵌套值会序列
 HashOps.delete("user:1", "name");
 ```
 
+> `HashOps.entries(key, type)` 会自动识别值中以 `{` / `[` 开头的 JSON 对象/数组并反序列化后填充目标对象；非法 JSON 字符串按原字符串保留。`HashOps.entries(key)` 返回未解码的原始字段值 `Map<Object, Object>`。
+
 ### 12.4 SetOps
 
 ```java
@@ -771,6 +782,7 @@ ZsetOps.remove("rank", "Tom");
 ```
 
 > `add` / `incrementScore` 内部每次增减 `0.001`，适合做轻量热度排序。
+> `range` / `reverseRange` 的 `start`、`end` 与 Redis `ZRANGE` 一致，支持负数下标（如 `end = -1` 表示最后一个元素）；任一参数为 `null` 或非负区间 `start > end` 时返回空列表。
 
 ### 12.6 分布式锁 LockHandler
 
@@ -800,7 +812,7 @@ public void doSomething() {
 // timeout: 获取锁超时时间（毫秒）
 // tryInterval: 重试间隔（毫秒）
 // expire: 锁过期时间（毫秒）
-lockHandler.getLock(param, 3000, 100, 30000);
+boolean locked = lockHandler.tryLock(param, 3000, 100, 30000);
 ```
 
 默认值：
@@ -809,18 +821,35 @@ lockHandler.getLock(param, 3000, 100, 30000);
 - 重试间隔：100 毫秒
 - 锁过期：30 秒
 
-释放锁使用 Lua 脚本校验 `value`，避免误删其他实例持有的锁。
+> `timeout < 0`、`tryInterval <= 0` 或 `expire <= 0` 时抛出 `IllegalArgumentException`；锁名为空或锁值为空时 `tryLock` 返回 `false`。
+> `releaseLock` 会忽略 `param` 为空、锁名为空或锁值为空的情况。
+> 释放锁使用 Lua 脚本校验 `value`，避免误删其他实例持有的锁。
 
 ### 12.7 流水号 Generator
 
-```java
-// 默认加密流水号
-String code = Generator.newCode("yyyyMMdd#4", "ORDER");
-// 例：202612120001 的混淆结果
+`Generator` 是 Spring 组件，需通过构造器或字段注入后使用：
 
-// 不加密流水号
-String code2 = Generator.newCode("yyyyMMdd#6", "ORDER", false);
-// 例：20261212000001
+```java
+@Service
+public class OrderService {
+    private final Generator generator;
+
+    public OrderService(Generator generator) {
+        this.generator = generator;
+    }
+
+    public String createCode() {
+        // 默认加密流水号
+        String code = generator.newCode("yyyyMMdd#4", "ORDER");
+        // 例：202612120001 的混淆结果
+
+        // 不加密流水号
+        String code2 = generator.newCode("yyyyMMdd#6", "ORDER", false);
+        // 例：20261212000001
+
+        return code;
+    }
+}
 ```
 
 格式说明：
@@ -830,8 +859,9 @@ String code2 = Generator.newCode("yyyyMMdd#6", "ORDER", false);
 - `group` 用于区分不同业务序列
 - `isEncrypt` 默认 `true`，会对流水号做混淆
 
-> 格式非法时返回错误提示字符串；获取锁失败时返回 `null`。
-> 流水号计数器存储在 Redis 的 `CodeGroup:{group}` 中，混淆映射存储在 `Config:GarbleSet`。
+> 格式非法、获取锁失败或流水号达到位数上限时抛出 `BusinessException`。
+> 流水号计数器存储在 Redis 的 `CodeGroup:{group}` 中：非加密模式从 `1` 开始递增，加密模式首次随机初始化；达到 `10^l` 上限后抛出“流水号已用尽”。
+> 混淆映射存储在 `Config:GarbleSet`，必须是 `00`-`99` 的 100 个不重复值；缺失或不完整时构造 `Generator` 会重新生成并写回 Redis，多实例部署请确保共享同一份配置。
 
 ---
 
@@ -1083,38 +1113,32 @@ search.setOrderBy("createTime desc");
 1. **Jackson 3 包名**
    - databind：`tools.jackson.*`
    - 注解：`com.fasterxml.jackson.annotation.*`
-
 2. **`Json.toJson(String)` 原样返回**
    - 不会对字符串加引号或转义。
    - 因此 `Json.toBase64(String)` 编码的是原始字符串，不是 JSON 字符串字面量。
-
 3. **Redis 工具依赖 Spring 上下文**
-   - `KeyOps`、`StringOps`、`HashOps`、`SetOps`、`ZsetOps`、`LockHandler`、`Generator` 的静态字段在类加载时获取 Bean。
-   - 请勿在 Spring 容器初始化完成前调用这些工具。
-
+   - `KeyOps`、`StringOps`、`HashOps`、`SetOps`、`ZsetOps`、`LockHandler` 通过 `KeyOps.redis()` 在首次使用时从 `ContextHolder` 获取 `StringRedisTemplate`，不需要在类加载阶段初始化。
+   - 请确保首次调用前 Spring 容器已就绪；`ContextHolder.clear()` 后再次调用会按当前上下文重新获取，上下文为空时抛出 `BusinessException`。
+   - `Generator` 为 Spring 组件，请在业务代码中注入使用；其构造时需从 Redis 加载乱序码集合，请保证 Redis 可用。
 4. **AES 密钥格式**
    - `AesEncryptor` 构造参数是无参环境变量 `AES_KEY` 或显式 Base64 字符串。
    - 密钥解码后必须是 16/24/32 字节。
    - 旧 `AesUtil` 已删除，请迁移到 `AesEncryptor`。
-
 5. **3DES 密钥长度**
    - `Des3Encryptor` 只接受 24 字节密钥。
    - 旧 DES 密文需要单独迁移。
-
 6. **Base64 对象反序列化白名单**
    - 仅允许 `java.lang`、`java.util`、`java.time`、`java.math`、`java.sql`、`com.insight` 包下的类。
    - 自定义类需要扩展白名单。
-
 7. **Excel 精度**
    - Excel 数值单元格本质是 `double`，超过 `2^53` 的整数或高精度小数可能丢失精度。
    - 大整数 ID / 高精度金额建议使用 `String` 字段或业务层转换。
-
 8. **对象输出中的 Long**
    - 如果 Spring Boot 扫描到 `JsonConfig`，全局 Jackson 会把 `Long` / `long` 序列化为字符串，避免前端 JavaScript 精度丢失。
    - 日期统一输出为 `uuuu-MM-dd HH:mm:ss` / `uuuu-MM-dd` / `HH:mm:ss`。
-
 9. **线程安全**
    - 工具类均为无状态静态方法。
+   - `KeyOps` 的 `StringRedisTemplate` 缓存按 `ApplicationContext` 隔离，上下文变化时会自动重新获取。
    - `DateTimeFormatter` 常量线程安全。
    - `SnowflakeCreator.nextId` 使用 `synchronized`。
 
@@ -1138,6 +1162,8 @@ mvn test
 ```bash
 java -version
 ```
+
+> 单元测试通过 Mockito 模拟 `StringRedisTemplate`，运行 `mvn test` 不需要本地 Redis。
 
 ---
 

@@ -10,6 +10,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -152,10 +153,21 @@ class ExcelHelperTest {
         var helper = new ExcelHelper();
         helper.createSheet(null);
         helper.createSheet(List.of());
+        helper.createSheet(Arrays.asList(null, null));
         assertFalse(helper.sheetIsExist(0));
 
         helper.createTemplate(Row.class);
         assertTrue(helper.exportStream().toByteArray().length > 0);
+    }
+
+    @Test
+    void createSheetSkipsLeadingNullRow() throws Exception {
+        var rows = Arrays.asList(null, new Row("a", 1, LocalDate.of(2024, 1, 1), null));
+        var bytes = ((ByteArrayOutputStream) new ExcelHelper().exportStream(rows)).toByteArray();
+
+        var imported = new ExcelHelper(bytes).importSheet(Row.class);
+        assertEquals(1, imported.size());
+        assertEquals("a", imported.get(0).getName());
     }
 
     @Test

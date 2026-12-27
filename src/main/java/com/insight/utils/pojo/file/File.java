@@ -12,7 +12,6 @@ import java.util.Objects;
  */
 public class File extends Folder {
 
-    private String name;
     /**
      * 文件名
      */
@@ -124,6 +123,11 @@ public class File extends Folder {
             return path;
         }
 
+        var fullName = getFullName();
+        if (ownerId == null || Util.isEmpty(fullName)) {
+            return null;
+        }
+
         return ownerId + switch (getType()) {
             case 1 -> "/picture/";
             case 2 -> "/audio/";
@@ -154,7 +158,7 @@ public class File extends Folder {
 
         // 如路径为windows文件路径，则转换成unix文件路径
         if (file.matches(".*:\\\\.*")) {
-            var index = path.indexOf(":");
+            var index = file.indexOf(":");
             var path = file.substring(index + 1);
             return path.replaceAll("\\\\", "/").trim();
         }
@@ -168,8 +172,8 @@ public class File extends Folder {
      * @param file 文件
      * @return 是否相等
      */
-    public Boolean equals(File file) {
-        return Objects.equals(hash, file.hash) && Objects.equals(getName(), file.getName()) && Objects.equals(getExt(), file.getExt());
+    public Boolean isEquals(File file) {
+        return file != null && Objects.equals(hash, file.hash) && Objects.equals(getName(), file.getName()) && Objects.equals(getExt(), file.getExt());
     }
 
     /**
