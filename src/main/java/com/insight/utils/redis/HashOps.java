@@ -201,8 +201,14 @@ public class HashOps extends KeyOps {
         }
 
         var text = s.stripLeading();
-        return text.startsWith("{") || text.startsWith("[")
-                ? Json.toBean(s, Object.class)
-                : s;
+        if (!text.startsWith("{") && !text.startsWith("[")) {
+            return s;
+        }
+
+        try {
+            return Json.toBean(s, Object.class);
+        } catch (BusinessException e) {
+            return s;
+        }
     }
 }
