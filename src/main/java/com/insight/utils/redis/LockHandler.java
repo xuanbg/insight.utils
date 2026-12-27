@@ -22,15 +22,15 @@ public class LockHandler {
     /**
      * 单个业务持有锁的时间30s,防止死锁
      */
-    private final int LOCK_EXPIRE = 30 * 1000;
+    private static final int LOCK_EXPIRE = 30 * 1000;
     /**
      * 默认100ms尝试一次
      */
-    private final int LOCK_TRY_INTERVAL = 100;
+    private static final int LOCK_TRY_INTERVAL = 100;
     /**
      * 默认尝试3s
      */
-    private final int LOCK_TRY_TIMEOUT = 3 * 1000;
+    private static final int LOCK_TRY_TIMEOUT = 3 * 1000;
 
     /**
      * 操作redis获取全局锁
@@ -70,6 +70,9 @@ public class LockHandler {
 
                 Thread.sleep(tryInterval);
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
         } catch (Exception e) {
             logger.error(e.getMessage());
             return false;
@@ -126,6 +129,14 @@ public class LockHandler {
      * 释放锁
      */
     public void releaseLock(LockParam param) {
+        if (param == null || param.getKey() == null || param.getKey().isEmpty()) {
+            return;
+        }
+
+        if (param.getValue() == null || param.getValue().isEmpty()) {
+            return;
+        }
+
         String key = "Lock:" + param.getKey();
         redis().execute(UNLOCK, Collections.singletonList(key), param.getValue());
     }

@@ -2,6 +2,7 @@ package com.insight.utils.redis;
 
 import com.insight.utils.common.ContextHolder;
 import com.insight.utils.pojo.base.BusinessException;
+import org.springframework.context.ApplicationContext;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.types.Expiration;
@@ -16,25 +17,34 @@ import java.util.concurrent.TimeUnit;
  */
 public class KeyOps {
     private static volatile StringRedisTemplate redis;
+    private static volatile ApplicationContext redisContext;
 
     protected static StringRedisTemplate redis() {
-        var current = redis;
-        if (current == null) {
-            synchronized (KeyOps.class) {
-                current = redis;
-                if (current == null) {
-                    var context = ContextHolder.getContext();
-                    if (context == null) {
-                        throw new BusinessException("Spring ApplicationContext 尚未初始化");
-                    }
-
-                    current = context.getBean(StringRedisTemplate.class);
-                    redis = current;
-                }
-            }
+        var context = ContextHolder.getContext();
+        if (context == null) {
+            throw new BusinessException("Spring ApplicationContext 尚未初始化");
         }
 
-        return current;
+        var current = redis;
+        if (current != null && redisContext == context) {
+            return current;
+        }
+
+        synchronized (KeyOps.class) {
+            context = ContextHolder.getContext();
+            if (context == null) {
+                throw new BusinessException("Spring ApplicationContext 尚未初始化");
+            }
+
+            if (redis != null && redisContext == context) {
+                return redis;
+            }
+
+            current = context.getBean(StringRedisTemplate.class);
+            redis = current;
+            redisContext = context;
+            return current;
+        }
     }
 
     /**

@@ -63,6 +63,34 @@ class HashOpsTest {
     }
 
     @Test
+    void entriesDecodesNestedJson() {
+        Map<Object, Object> map = new HashMap<>();
+        map.put("name", "n");
+        map.put("profile", "{\"city\":\"bj\"}");
+        map.put("tags", "[\"a\",\"b\"]");
+        when(TestRedis.HASH.entries("k")).thenReturn(map);
+
+        var bean = HashOps.entries("k", ProfileBean.class);
+        assertEquals("n", bean.getName());
+        assertEquals("bj", bean.getProfile().getCity());
+        assertEquals(List.of("a", "b"), bean.getTags());
+
+        when(TestRedis.HASH.entries("missing")).thenReturn(Map.of());
+        var empty = HashOps.entries("missing", ProfileBean.class);
+        assertNotNull(empty);
+        assertNull(empty.getName());
+    }
+
+    @Test
+    void entriesKeepsMalformedJsonAsString() {
+        when(TestRedis.HASH.entries("curly")).thenReturn(Map.of("name", "{bad"));
+        assertEquals("{bad", HashOps.entries("curly", Bean.class).getName());
+
+        when(TestRedis.HASH.entries("bracket")).thenReturn(Map.of("name", "[note"));
+        assertEquals("[note", HashOps.entries("bracket", Bean.class).getName());
+    }
+
+    @Test
     void keys() {
         Set<Object> keys = new HashSet<>();
         keys.add("a");
@@ -136,6 +164,48 @@ class HashOpsTest {
 
         public void setName(String name) {
             this.name = name;
+        }
+    }
+
+    public static class ProfileBean {
+        private String name;
+        private Profile profile;
+        private List<String> tags;
+
+        public String getName() {
+            return name;
+        }
+
+        public void setName(String name) {
+            this.name = name;
+        }
+
+        public Profile getProfile() {
+            return profile;
+        }
+
+        public void setProfile(Profile profile) {
+            this.profile = profile;
+        }
+
+        public List<String> getTags() {
+            return tags;
+        }
+
+        public void setTags(List<String> tags) {
+            this.tags = tags;
+        }
+    }
+
+    public static class Profile {
+        private String city;
+
+        public String getCity() {
+            return city;
+        }
+
+        public void setCity(String city) {
+            this.city = city;
         }
     }
 }

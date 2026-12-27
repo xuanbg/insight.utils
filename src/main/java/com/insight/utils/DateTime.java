@@ -251,7 +251,7 @@ public final class DateTime {
     }
 
     /**
-     * 获取指定年份(含1月1日所在周)的第x周周日的日期
+     * 获取指定年份(含1月1日所在周为第1周)的第x周周一的日期
      *
      * @param year  年份
      * @param weeks 周次

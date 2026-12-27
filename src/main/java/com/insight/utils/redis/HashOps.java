@@ -206,7 +206,8 @@ public class HashOps extends KeyOps {
         }
 
         try {
-            return Json.toBean(s, Object.class);
+            var decoded = Json.toBean(s, Object.class);
+            return decoded == null ? s : decoded;
         } catch (BusinessException e) {
             return s;
         }

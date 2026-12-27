@@ -1,5 +1,6 @@
 package com.insight.utils.redis;
 
+import com.insight.utils.DateTime;
 import com.insight.utils.Json;
 import com.insight.utils.Util;
 import com.insight.utils.pojo.base.BusinessException;
@@ -91,6 +92,22 @@ class GeneratorTest {
     }
 
     @Test
+    void initRegeneratesGarbleSetWithWrongKeys() {
+        TestRedis.reset();
+        var set = new HashMap<String, Object>(128);
+        for (var i = 0; i < 99; i++) {
+            var value = Util.flushLeft(i, 2);
+            set.put(value, value);
+        }
+        set.put("xx", "99");
+
+        when(TestRedis.VALUE.get("Config:GarbleSet")).thenReturn(Json.toJson(set));
+        new Generator(TestRedis.TEMPLATE, lockHandler);
+
+        verify(TestRedis.VALUE).set(eq("Config:GarbleSet"), anyString());
+    }
+
+    @Test
     void initRegeneratesMalformedGarbleSet() {
         TestRedis.reset();
         when(TestRedis.VALUE.get("Config:GarbleSet")).thenReturn("{bad json");
@@ -129,6 +146,14 @@ class GeneratorTest {
 
         assertEquals(year + "10", generator.newCode("yyyy#2", "inc", false));
         verify(TestRedis.VALUE).set("CodeGroup:inc", "10");
+    }
+
+    @Test
+    void newCodeReplacesDatePlaceholders() {
+        var date = DateTime.formatCurrentTime("yyyyMMdd");
+
+        assertEquals(date + "0001", generator.newCode("yyyyMMdd#4", "ORDER", false));
+        verify(TestRedis.VALUE).set("CodeGroup:ORDER", "1");
     }
 
     @Test
