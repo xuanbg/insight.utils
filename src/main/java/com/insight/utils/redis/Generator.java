@@ -5,6 +5,7 @@ import com.insight.utils.Util;
 import com.insight.utils.pojo.base.BusinessException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -22,17 +23,19 @@ import java.util.regex.Pattern;
 public class Generator {
     private static final Logger logger = LoggerFactory.getLogger(Generator.class);
     private static final Pattern CODE_TOKEN = Pattern.compile("#([2-8])(?!\\d)");
-    private static final String GARBLE_SET_KEY = "Config:GarbleSet";
 
+    private final StringRedisTemplate redis;
     private final LockHandler lockHandler;
     private final Map<String, Object> garbleSet;
 
     /**
      * 构造方法,初始化锁处理器和乱序码集合
      *
+     * @param redis       StringRedisTemplate
      * @param lockHandler 分布式锁处理器
      */
-    public Generator(LockHandler lockHandler) {
+    public Generator(StringRedisTemplate redis, LockHandler lockHandler) {
+        this.redis = redis;
         this.lockHandler = lockHandler;
         this.garbleSet = loadGarbleSet();
     }
@@ -44,7 +47,7 @@ public class Generator {
      */
     private Map<String, Object> loadGarbleSet() {
         Map<String, Object> set = null;
-        var val = StringOps.get(GARBLE_SET_KEY);
+        var val = redis.opsForValue().get("Config:GarbleSet");
         if (val != null && !val.isEmpty()) {
             try {
                 set = Json.toMap(val);
@@ -55,7 +58,7 @@ public class Generator {
 
         if (!isValidGarbleSet(set)) {
             set = buildGarbleSet();
-            StringOps.set(GARBLE_SET_KEY, Json.toJson(set));
+            redis.opsForValue().set("Config:GarbleSet", Json.toJson(set));
         }
 
         return set;

@@ -28,7 +28,7 @@ class GeneratorTest {
         TestRedis.reset();
         lockHandler = mock(LockHandler.class);
         when(lockHandler.tryLock(any(LockParam.class))).thenReturn(true);
-        generator = new Generator(lockHandler);
+        generator = new Generator(TestRedis.TEMPLATE, lockHandler);
     }
 
     @Test
@@ -61,7 +61,7 @@ class GeneratorTest {
         }
 
         when(TestRedis.VALUE.get("Config:GarbleSet")).thenReturn(Json.toJson(set));
-        new Generator(lockHandler);
+        new Generator(TestRedis.TEMPLATE, lockHandler);
 
         verify(TestRedis.VALUE, never()).set(eq("Config:GarbleSet"), anyString());
     }
@@ -71,7 +71,7 @@ class GeneratorTest {
         TestRedis.reset();
         when(TestRedis.VALUE.get("Config:GarbleSet")).thenReturn("{\"00\":\"00\"}");
 
-        new Generator(lockHandler);
+        new Generator(TestRedis.TEMPLATE, lockHandler);
 
         verify(TestRedis.VALUE).set(eq("Config:GarbleSet"), anyString());
     }
@@ -85,7 +85,7 @@ class GeneratorTest {
         }
 
         when(TestRedis.VALUE.get("Config:GarbleSet")).thenReturn(Json.toJson(set));
-        new Generator(lockHandler);
+        new Generator(TestRedis.TEMPLATE, lockHandler);
 
         verify(TestRedis.VALUE).set(eq("Config:GarbleSet"), anyString());
     }
@@ -95,7 +95,7 @@ class GeneratorTest {
         TestRedis.reset();
         when(TestRedis.VALUE.get("Config:GarbleSet")).thenReturn("{bad json");
 
-        assertDoesNotThrow(() -> new Generator(lockHandler));
+        assertDoesNotThrow(() -> new Generator(TestRedis.TEMPLATE, lockHandler));
         verify(TestRedis.VALUE).set(eq("Config:GarbleSet"), anyString());
     }
 
@@ -148,7 +148,7 @@ class GeneratorTest {
         }
 
         when(TestRedis.VALUE.get("Config:GarbleSet")).thenReturn(Json.toJson(set));
-        generator = new Generator(lockHandler);
+        generator = new Generator(TestRedis.TEMPLATE, lockHandler);
         when(TestRedis.VALUE.get("CodeGroup:enc")).thenReturn("9");
         var year = String.valueOf(LocalDate.now().getYear());
 
